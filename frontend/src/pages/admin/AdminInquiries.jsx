@@ -161,7 +161,8 @@ const AdminInquiries = () => {
                 <thead>
                   <tr>
                     <th>Prospect Lead</th>
-                    <th>Phone / Company</th>
+                    <th>Facility & Location</th>
+                    <th>Plan / Source</th>
                     <th>Message Snippet</th>
                     <th>Pipeline Status</th>
                     <th>Date</th>
@@ -174,14 +175,29 @@ const AdminInquiries = () => {
                       <td>
                         <div className="fw-bold text-white">{inq.name}</div>
                         <div className="text-muted" style={{ fontSize: '0.8rem' }}>{inq.email}</div>
+                        {inq.phone && <div className="text-silver" style={{ fontSize: '0.75rem' }}>📞 {inq.phone}</div>}
                       </td>
                       <td>
-                        <div>{inq.company || 'Private Gym'}</div>
-                        <small className="text-muted">{inq.phone || 'No phone'}</small>
+                        <div className="fw-semibold text-white">{inq.company || 'Private Gym'}</div>
+                        <small className="text-muted">{inq.city ? `📍 ${inq.city}` : 'No city specified'}</small>
                       </td>
                       <td>
-                        <div className="text-truncate text-silver" style={{ maxWidth: '280px', fontSize: '0.85rem' }}>
-                          {inq.message}
+                        {inq.planName ? (
+                          <span className="badge" style={{ background: 'rgba(234, 179, 8, 0.15)', color: '#eab308', border: '1px solid rgba(234, 179, 8, 0.4)', fontSize: '0.75rem' }}>
+                            ⚡ {inq.planName}
+                          </span>
+                        ) : (
+                          <span className="text-muted" style={{ fontSize: '0.8rem' }}>General Demo</span>
+                        )}
+                        <div className="mt-1">
+                          <span className={`badge ${inq.source === 'REGISTRATION' ? 'badge-success' : 'badge-secondary'}`} style={{ fontSize: '0.7rem' }}>
+                            {inq.source === 'REGISTRATION' ? '✨ REGISTRATION FORM' : 'LANDING CONTACT'}
+                          </span>
+                        </div>
+                      </td>
+                      <td>
+                        <div className="text-truncate text-silver" style={{ maxWidth: '240px', fontSize: '0.85rem' }}>
+                          {inq.message || 'New registration signup submission'}
                         </div>
                       </td>
                       <td>
@@ -241,7 +257,7 @@ const AdminInquiries = () => {
         <div className="custom-modal-backdrop" onClick={() => setModalOpen(false)}>
           <div className="custom-modal-card" onClick={(e) => e.stopPropagation()}>
             <div className="d-flex justify-content-between align-items-center mb-3">
-              <h4 className="m-0 font-display">Inquiry from {selectedInquiry.name}</h4>
+              <h4 className="m-0 font-display">Inquiry: {selectedInquiry.name}</h4>
               <button className="btn text-muted p-1" onClick={() => setModalOpen(false)}>
                 <X size={20} />
               </button>
@@ -256,9 +272,27 @@ const AdminInquiries = () => {
                   <span className="text-muted" style={{ fontSize: '0.8rem' }}>Phone</span>
                   <div>{selectedInquiry.phone || 'N/A'}</div>
                 </div>
-                <div className="col-12">
+                <div className="col-6">
                   <span className="text-muted" style={{ fontSize: '0.8rem' }}>Company / Facility</span>
-                  <div>{selectedInquiry.company || 'Not Specified'}</div>
+                  <div className="fw-bold text-white">{selectedInquiry.company || 'Not Specified'}</div>
+                </div>
+                <div className="col-6">
+                  <span className="text-muted" style={{ fontSize: '0.8rem' }}>Selected Plan / Type</span>
+                  <div className="text-warning fw-bold">{selectedInquiry.planName || 'General Inquiry'}</div>
+                </div>
+                {selectedInquiry.city && (
+                  <div className="col-6">
+                    <span className="text-muted" style={{ fontSize: '0.8rem' }}>Location / City</span>
+                    <div>📍 {selectedInquiry.city}</div>
+                  </div>
+                )}
+                <div className="col-6">
+                  <span className="text-muted" style={{ fontSize: '0.8rem' }}>Signup Source</span>
+                  <div>
+                    <span className={`badge ${selectedInquiry.source === 'REGISTRATION' ? 'badge-success' : 'badge-secondary'}`}>
+                      {selectedInquiry.source || 'LANDING_PAGE'}
+                    </span>
+                  </div>
                 </div>
                 <div className="col-12">
                   <span className="text-muted" style={{ fontSize: '0.8rem' }}>Full Message</span>

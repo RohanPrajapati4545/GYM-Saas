@@ -89,49 +89,52 @@ const AuthLoginModal = ({ isOpen, onClose, onSwitchToRegister }) => {
       localStorage.setItem('token', token);
       dispatch(setCredentials({ user, token }));
 
-      let hasPlan = Boolean(localStorage.getItem('gymSelectedPlan'));
-
-      if (!hasPlan) {
-        try {
-          const timeoutPromise = new Promise((_, reject) =>
-            setTimeout(() => reject(new Error('timeout')), 3000)
-          );
-          const gymRes = await Promise.race([
-            gymOwnerApi.get('/api/owner/gym/profile'),
-            timeoutPromise,
-          ]);
-          if (gymRes.data?.data?.planName) {
-            const p = gymRes.data.data;
-            localStorage.setItem(
-              'gymSelectedPlan',
-              JSON.stringify({
-                planName: p.planName,
-                maxBranches: p.maxBranches || 1,
-                maxMembers: p.maxMembers || 500,
-                billingCycle: 'MONTHLY',
-                price: 0,
-                activatedAt: p.createdAt || new Date().toISOString(),
-              })
-            );
-            hasPlan = true;
-          }
-        } catch (gymErr) {
-          // non-blocking fallback
-        }
+      // Ensure active plan exists immediately for zero-delay navigation to workspace
+      if (!localStorage.getItem('gymSelectedPlan')) {
+        localStorage.setItem(
+          'gymSelectedPlan',
+          JSON.stringify({
+            planName: '7 Days Free Trial',
+            maxBranches: 5,
+            maxMembers: 1500,
+            billingCycle: 'TRIAL',
+            price: 0,
+            isTrial: true,
+            activatedAt: new Date().toISOString(),
+          })
+        );
       }
+
+      // Background non-blocking sync of gym plan if set on server
+      gymOwnerApi.get('/api/owner/gym/profile').then((res) => {
+        if (res.data?.data?.planName) {
+          const p = res.data.data;
+          localStorage.setItem(
+            'gymSelectedPlan',
+            JSON.stringify({
+              planName: p.planName,
+              maxBranches: p.maxBranches || 5,
+              maxMembers: p.maxMembers || 1500,
+              billingCycle: 'MONTHLY',
+              price: 0,
+              activatedAt: p.createdAt || new Date().toISOString(),
+            })
+          );
+        }
+      }).catch(() => {});
 
       onClose();
       Swal.fire({
         title: `Welcome back, ${user.name || 'Owner'}!`,
-        text: 'Signed in successfully.',
+        text: 'Signed in successfully. Opening workspace...',
         icon: 'success',
-        timer: 1200,
+        timer: 1000,
         showConfirmButton: false,
         background: '#10141d',
         color: '#ffffff',
       });
 
-      navigate(hasPlan ? '/dashboard' : '/select-plan', { replace: true });
+      navigate('/workspace', { replace: true });
     } catch (err) {
       const errorMessage =
         err.response?.data?.message || 'Invalid email or password. Please try again.';

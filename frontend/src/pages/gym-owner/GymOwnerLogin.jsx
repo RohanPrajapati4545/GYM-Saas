@@ -33,10 +33,10 @@ const GymOwnerLogin = () => {
 
   React.useEffect(() => {
     if (isAdminAuth) {
-      navigate('/admin/dashboard', { replace: true });
+      navigate('/backoffice/dashboard', { replace: true });
     } else if (isAuthenticated) {
       const hasPlan = Boolean(localStorage.getItem('gymSelectedPlan'));
-      navigate(hasPlan ? '/dashboard' : '/select-plan', { replace: true });
+      navigate(hasPlan ? '/workspace' : '/select-plan', { replace: true });
     }
   }, [isAuthenticated, isAdminAuth, navigate]);
 
@@ -88,7 +88,7 @@ const GymOwnerLogin = () => {
           // continue
         }
 
-        navigate('/admin/dashboard', { replace: true });
+        navigate('/backoffice/dashboard', { replace: true });
       } else {
         const loginResponse = await api.post('/api/auth/login', {
           email: email.trim().toLowerCase(),
@@ -101,32 +101,40 @@ const GymOwnerLogin = () => {
         localStorage.setItem('token', token);
         dispatch(setCredentials({ user, token }));
 
-        let hasPlan = Boolean(localStorage.getItem('gymSelectedPlan'));
-
-        if (!hasPlan) {
-          try {
-            const gymRes = await gymOwnerApi.get('/api/owner/gym/profile');
-            if (gymRes.data?.data?.planName) {
-              const p = gymRes.data.data;
-              localStorage.setItem(
-                'gymSelectedPlan',
-                JSON.stringify({
-                  planName: p.planName,
-                  maxBranches: p.maxBranches || 1,
-                  maxMembers: p.maxMembers || 500,
-                  billingCycle: 'MONTHLY',
-                  price: 0,
-                  activatedAt: p.createdAt || new Date().toISOString(),
-                })
-              );
-              hasPlan = true;
-            }
-          } catch (gymErr) {
-            // fallback
-          }
+        if (!localStorage.getItem('gymSelectedPlan')) {
+          localStorage.setItem(
+            'gymSelectedPlan',
+            JSON.stringify({
+              planName: '7 Days Free Trial',
+              maxBranches: 5,
+              maxMembers: 1500,
+              billingCycle: 'TRIAL',
+              price: 0,
+              isTrial: true,
+              activatedAt: new Date().toISOString(),
+            })
+          );
         }
 
-        navigate(hasPlan ? '/dashboard' : '/select-plan', { replace: true });
+        // Background non-blocking sync
+        gymOwnerApi.get('/api/owner/gym/profile').then((res) => {
+          if (res.data?.data?.planName) {
+            const p = res.data.data;
+            localStorage.setItem(
+              'gymSelectedPlan',
+              JSON.stringify({
+                planName: p.planName,
+                maxBranches: p.maxBranches || 5,
+                maxMembers: p.maxMembers || 1500,
+                billingCycle: 'MONTHLY',
+                price: 0,
+                activatedAt: p.createdAt || new Date().toISOString(),
+              })
+            );
+          }
+        }).catch(() => {});
+
+        navigate('/workspace', { replace: true });
       }
     } catch (err) {
       const errorMessage =

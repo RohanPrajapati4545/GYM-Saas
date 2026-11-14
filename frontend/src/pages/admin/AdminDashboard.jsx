@@ -206,7 +206,7 @@ const AdminDashboard = () => {
                 <h4 className="card-title m-0">Recent Gym Registrations</h4>
                 <p className="card-subtitle m-0">Tenants added to platform</p>
               </div>
-              <Link to="/admin/gyms" className="btn-secondary-sm">
+              <Link to="/backoffice/gyms" className="btn-secondary-sm">
                 View All Gyms <ArrowUpRight size={14} />
               </Link>
             </div>
@@ -249,7 +249,7 @@ const AdminDashboard = () => {
                 <h4 className="card-title m-0">Recent Landing Inquiries</h4>
                 <p className="card-subtitle m-0">Prospect franchise leads</p>
               </div>
-              <Link to="/admin/inquiries" className="btn-secondary-sm">
+              <Link to="/backoffice/inquiries" className="btn-secondary-sm">
                 View Inquiries <ArrowUpRight size={14} />
               </Link>
             </div>

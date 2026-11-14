@@ -70,6 +70,27 @@ services:
     networks:
       - gym-saas-network
 
+  api-gateway:
+    build:
+      context: ./services/api-gateway
+      dockerfile: Dockerfile
+    container_name: gym-api-gateway
+    restart: unless-stopped
+    environment:
+      PORT: 5050
+      AUTH_SERVICE_URL: http://auth-service:5001
+      SUPER_ADMIN_SERVICE_URL: http://super-admin-service:5002
+      GYM_OWNER_SERVICE_URL: http://gym-owner-service:5003
+      CLIENT_URL: http://localhost:5174
+    ports:
+      - "5050:5050"
+    depends_on:
+      - auth-service
+      - super-admin-service
+      - gym-owner-service
+    networks:
+      - gym-saas-network
+
 volumes:
   gym_auth_mongo_data:
 

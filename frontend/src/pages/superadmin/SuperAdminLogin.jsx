@@ -34,7 +34,7 @@ const SuperAdminLogin = () => {
 
   useEffect(() => {
     if (isAdminAuth) {
-      navigate('/admin/dashboard', { replace: true });
+      navigate('/backoffice/dashboard', { replace: true });
     }
   }, [isAdminAuth, navigate]);
 
@@ -92,7 +92,7 @@ const SuperAdminLogin = () => {
         // me endpoint catch
       }
 
-      navigate('/admin/dashboard', { replace: true });
+      navigate('/backoffice/dashboard', { replace: true });
     } catch (err) {
       // Local fallback in case backend microservice is offline
       if (
@@ -108,7 +108,7 @@ const SuperAdminLogin = () => {
         const mockToken = 'mock_superadmin_jwt_token_' + Date.now();
         localStorage.setItem('adminToken', mockToken);
         dispatch(setAdminCredentials({ admin: mockAdmin, token: mockToken }));
-        navigate('/admin/dashboard', { replace: true });
+        navigate('/backoffice/dashboard', { replace: true });
         return;
       }
 

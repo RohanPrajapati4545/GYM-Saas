@@ -122,9 +122,9 @@ const Landing = () => {
 
   useEffect(() => {
     if (isAdminAuth || admin || user?.role === 'SUPER_ADMIN') {
-      navigate('/admin/dashboard', { replace: true });
+      navigate('/backoffice/dashboard', { replace: true });
     } else if (isAuthenticated || user) {
-      navigate('/dashboard', { replace: true });
+      navigate('/workspace', { replace: true });
     }
   }, [isAuthenticated, isAdminAuth, user, admin, navigate]);
 
@@ -540,8 +540,8 @@ const Landing = () => {
 
         <div className="xtreme-nav-actions d-none d-md-flex align-items-center gap-2">
           {isAuthenticated ? (
-            <Link to="/dashboard" className="btn-red">
-              <span>Dashboard ({user?.name?.split(' ')[0] || 'Owner'})</span>
+            <Link to="/workspace" className="btn-red">
+              <span>Workspace ({user?.name?.split(' ')[0] || 'Owner'})</span>
               <ArrowRight size={16} />
             </Link>
           ) : (
@@ -627,8 +627,8 @@ const Landing = () => {
 
             <div className="mt-auto d-flex flex-column gap-2 pt-3 border-top border-dark">
               {isAuthenticated ? (
-                <Link to="/dashboard" className="btn-red w-100 text-center justify-content-center" onClick={() => setMobileMenuOpen(false)}>
-                  <span>Dashboard</span>
+                <Link to="/workspace" className="btn-red w-100 text-center justify-content-center" onClick={() => setMobileMenuOpen(false)}>
+                  <span>Workspace</span>
                   <ArrowRight size={16} />
                 </Link>
               ) : (
@@ -1627,7 +1627,7 @@ const Landing = () => {
             {settings?.footerText || '© 2026 XTREME FITNESS SaaS Platform. All Rights Reserved.'}
           </p>
           <div className="mt-2 d-flex justify-content-center gap-3">
-            <Link to="/admin/login" className="text-muted fs-7 text-decoration-none hover-white">
+            <Link to="/backoffice/login" className="text-muted fs-7 text-decoration-none hover-white">
               Super Admin Portal
             </Link>
             <span className="text-muted">•</span>

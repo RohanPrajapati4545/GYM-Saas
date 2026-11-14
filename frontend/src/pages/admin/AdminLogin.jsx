@@ -36,9 +36,9 @@ const AdminLogin = () => {
 
   React.useEffect(() => {
     if (isAdminAuth && selectedRole === 'SUPER_ADMIN') {
-      navigate('/admin/dashboard', { replace: true });
+      navigate('/backoffice/dashboard', { replace: true });
     } else if (isUserAuth && selectedRole !== 'SUPER_ADMIN') {
-      navigate('/dashboard', { replace: true });
+      navigate('/workspace', { replace: true });
     }
   }, [isAdminAuth, isUserAuth, selectedRole, navigate]);
 
@@ -89,7 +89,7 @@ const AdminLogin = () => {
         } catch (meErr) {
         }
 
-        navigate('/admin/dashboard', { replace: true });
+        navigate('/backoffice/dashboard', { replace: true });
       } else {
         const loginResponse = await api.post('/api/auth/login', {
           email: email.trim().toLowerCase(),
@@ -109,7 +109,7 @@ const AdminLogin = () => {
         }
 
         const hasPlan = Boolean(localStorage.getItem('gymSelectedPlan'));
-        navigate(hasPlan ? '/dashboard' : '/select-plan', { replace: true });
+        navigate(hasPlan ? '/workspace' : '/select-plan', { replace: true });
       }
     } catch (err) {
       const errorMessage =

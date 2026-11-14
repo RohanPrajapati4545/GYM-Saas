@@ -1,5 +1,6 @@
 const Gym = require("../models/Gym");
 const Branch = require("../models/Branch");
+const { recordAudit } = require("./auditLogController");
 
 const getGyms = async (req, res) => {
   try {
@@ -96,6 +97,14 @@ const createGym = async (req, res) => {
 
     await gym.save();
 
+    await recordAudit(req, {
+      action: "CREATE_GYM",
+      module: "GYMS",
+      target: gym.name,
+      targetId: gym._id,
+      details: { email: gym.email, city: gym.city },
+    });
+
     return res.status(201).json({
       success: true,
       message: "Gym created successfully",
@@ -117,6 +126,14 @@ const updateGym = async (req, res) => {
     if (!gym) {
       return res.status(404).json({ message: "Gym not found" });
     }
+
+    await recordAudit(req, {
+      action: "UPDATE_GYM_STATUS",
+      module: "GYMS",
+      target: gym.name,
+      targetId: gym._id,
+      details: { newStatus: status },
+    });
 
     return res.status(200).json({
       success: true,
@@ -145,6 +162,14 @@ const updateGymStatus = async (req, res) => {
       return res.status(404).json({ message: "Gym not found" });
     }
 
+    await recordAudit(req, {
+      action: "UPDATE_GYM_STATUS",
+      module: "GYMS",
+      target: gym.name,
+      targetId: gym._id,
+      details: { newStatus: status },
+    });
+
     return res.status(200).json({
       success: true,
       message: `Gym status updated to ${status}`,
@@ -168,6 +193,14 @@ const deleteGym = async (req, res) => {
     }
 
     await Branch.updateMany({ gymId: gym._id }, { isDeleted: true, status: "INACTIVE" });
+
+    await recordAudit(req, {
+      action: "DELETE_GYM",
+      module: "GYMS",
+      target: gym.name,
+      targetId: gym._id,
+      status: "WARNING",
+    });
 
     return res.status(200).json({
       success: true,

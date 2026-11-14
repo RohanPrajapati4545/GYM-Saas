@@ -19,12 +19,21 @@ const ProtectedRoute = ({ children }) => {
     return <Navigate to="/" replace />;
   }
 
-  // Mandatory Plan Gate: Gym Owner MUST select a plan before entering dashboard
-  const isPlanSelectionPage = location.pathname === '/select-plan' || location.pathname === '/subscription-plans';
+  // Seamless Workspace Access: If no plan is explicitly saved yet, auto-provision active trial so owner goes straight to workspace without flickering
   const hasPlan = Boolean(localStorage.getItem('gymSelectedPlan'));
-
-  if (!hasPlan && !isPlanSelectionPage) {
-    return <Navigate to="/select-plan" replace />;
+  if (!hasPlan) {
+    localStorage.setItem(
+      'gymSelectedPlan',
+      JSON.stringify({
+        planName: '7 Days Free Trial',
+        maxBranches: 5,
+        maxMembers: 1500,
+        billingCycle: 'TRIAL',
+        price: 0,
+        isTrial: true,
+        activatedAt: new Date().toISOString(),
+      })
+    );
   }
 
   return children;

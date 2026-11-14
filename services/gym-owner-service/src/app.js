@@ -38,14 +38,14 @@ app.use((err, req, res, next) => {
 });
 
 const PORT = process.env.PORT || 5003;
-const MONGO_URI = process.env.MONGO_URI || "mongodb://admin:admin@localhost:27018/gym_owner_db?authSource=admin";
+const MONGO_URI = process.env.MONGO_URI || process.env.MONGO_URL || "mongodb+srv://RK-prajapati:jVVTAYIC2EyaGIJW@cluster0.bitnsbv.mongodb.net/gym-owner-DB?appName=Cluster0";
 
 mongoose
   .connect(MONGO_URI)
   .then(() => {
     console.log(`Connected to Gym Owner MongoDB on ${MONGO_URI}`);
     app.listen(PORT, () => {
-      console.log(`Gym Owner Service running on port ${PORT}`);
+      console.log(`Gym Owner Service running on port ${PORT}`); // Server listening
     });
   })
   .catch((err) => {

@@ -3,9 +3,10 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
+    "dev:gateway": "npm run dev --prefix api-gateway",
     "dev:auth": "npm run dev --prefix auth-service",
     "dev:admin": "npm run dev --prefix super-admin-service",
     "dev:owner": "npm run dev --prefix gym-owner-service",
-    "dev": "npx concurrently -n \"AUTH,SUPER-ADMIN,GYM-OWNER\" -c \"blue,magenta,green\" \"npm run dev:auth\" \"npm run dev:admin\" \"npm run dev:owner\""
+    "dev": "npx concurrently -n \"GATEWAY,AUTH,SUPER-ADMIN,GYM-OWNER\" -c \"yellow,blue,magenta,green\" \"npm run dev:gateway\" \"npm run dev:auth\" \"npm run dev:admin\" \"npm run dev:owner\""
   }
 }

@@ -22,11 +22,11 @@ export const GuestRoute = ({ children }) => {
   }
 
   if (isAdminAuth || admin || user?.role === 'SUPER_ADMIN') {
-    return <Navigate to="/admin/dashboard" replace />;
+    return <Navigate to="/backoffice/dashboard" replace />;
   }
 
   if (isAuthenticated || user) {
-    return <Navigate to="/dashboard" replace />;
+    return <Navigate to="/workspace" replace />;
   }
 
   return children;
@@ -51,12 +51,11 @@ export const AdminGuestRoute = ({ children }) => {
   }
 
   if (isAdminAuth) {
-    return <Navigate to="/admin/dashboard" replace />;
+    return <Navigate to="/backoffice/dashboard" replace />;
   }
 
   if (isAuthenticated) {
-    const hasPlan = Boolean(localStorage.getItem('gymSelectedPlan'));
-    return <Navigate to={hasPlan ? "/dashboard" : "/select-plan"} replace />;
+    return <Navigate to="/workspace" replace />;
   }
 
   return children;

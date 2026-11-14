@@ -24,13 +24,13 @@ app.use((err, req, res, next) => {
 });
 
 const PORT = process.env.PORT || 5001;
-const MONGO_URI = process.env.MONGO_URI || "mongodb://admin:admin@localhost:27018/gym_auth_db?authSource=admin";
+const MONGO_URI = process.env.MONGO_URI || process.env.MONGO_URL || "mongodb+srv://RK-prajapati:jVVTAYIC2EyaGIJW@cluster0.bitnsbv.mongodb.net/gym-auth-DB?appName=Cluster0";
 
 mongoose
   .connect(MONGO_URI)
   .then(() => {
     app.listen(PORT, () => {
-      console.log(`Auth Service running on port ${PORT}`);
+      console.log(`Auth Service running on port ${PORT}`); // Server listening
     });
   })
   .catch((error) => {

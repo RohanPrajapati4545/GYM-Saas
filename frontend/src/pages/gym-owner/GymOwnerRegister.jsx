@@ -30,10 +30,10 @@ const GymOwnerRegister = () => {
 
   React.useEffect(() => {
     if (isAdminAuth) {
-      navigate('/admin/dashboard', { replace: true });
+      navigate('/backoffice/dashboard', { replace: true });
     } else if (isAuthenticated) {
       const hasPlan = Boolean(localStorage.getItem('gymSelectedPlan'));
-      navigate(hasPlan ? '/dashboard' : '/select-plan', { replace: true });
+      navigate(hasPlan ? '/workspace' : '/select-plan', { replace: true });
     }
   }, [isAuthenticated, isAdminAuth, navigate]);
 
@@ -99,6 +99,21 @@ const GymOwnerRegister = () => {
         localStorage.setItem('token', token);
         dispatch(setCredentials({ user, token }));
 
+        // Automatically record Landing Enquiry in SuperAdmin!
+        try {
+          await api.post('/api/public/inquiries', {
+            name: name.trim(),
+            email: email.trim().toLowerCase(),
+            phone: '',
+            company: 'New Gym Facility',
+            planName: selectedPlan?.planName || '7 Days Free Trial',
+            source: 'REGISTRATION',
+            message: `Gym Registration from register page - Plan: ${selectedPlan?.planName || '7 Days Free Trial'}`,
+          });
+        } catch (inqErr) {
+          console.warn('Inquiry record note:', inqErr);
+        }
+
         if (selectedPlan) {
           // User already picked a plan before registration -> AUTO-APPLY and go directly to dashboard
           const planPayload = {
@@ -131,7 +146,7 @@ const GymOwnerRegister = () => {
             console.warn('Could not fetch /me, using registration user:', meError);
           }
 
-          navigate('/dashboard', { replace: true });
+          navigate('/workspace', { replace: true });
         } else {
           // Only condition to ask for plan: direct visit to register without selecting a plan
           localStorage.removeItem('gymSelectedPlan');

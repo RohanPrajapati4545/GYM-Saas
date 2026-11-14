@@ -21,6 +21,8 @@ import {
   Phone,
   MapPin,
   X,
+  CreditCard,
+  Check,
 } from 'lucide-react';
 import Swal from 'sweetalert2';
 
@@ -28,12 +30,44 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const DEFAULT_PLANS = [
   {
+    id: 'FREE_TRIAL',
+    name: '7 Days Free Trial',
+    tagline: '7 DAYS FREE TRIAL',
+    description: 'Instant access to all 65+ admin modules with ₹0 payment. Valid for 7 Days.',
+    monthlyPrice: 0,
+    yearlyPrice: 0,
+    price: 0,
+    duration: 7,
+    trialDays: 7,
+    isTrial: true,
+    planType: 'TRIAL',
+    billingCycle: 'TRIAL',
+    maxBranches: 1,
+    maxMembers: 500,
+    features: [
+      'All 65+ Modules Active',
+      'Valid for 7 Days Full Access',
+      'Member Attendance & Biometrics',
+      'WhatsApp Automated Invoicing',
+      'Digital QR Passes',
+      'No Credit Card Required',
+    ],
+    buttonText: 'Start 7 Days Free Trial',
+    isPopular: true,
+  },
+  {
     id: 'STARTER',
-    name: 'Starter Gym',
+    name: 'Starter Gym Plan',
     tagline: 'SINGLE BOUTIQUE CLUB',
     description: 'Perfect for standalone gym clubs and single-owner studios.',
-    monthlyPrice: 49,
-    yearlyPrice: 39,
+    monthlyPrice: 1999,
+    yearlyPrice: 1599,
+    price: 1999,
+    duration: 30,
+    trialDays: 0,
+    isTrial: false,
+    planType: 'SUBSCRIPTION',
+    billingCycle: 'MONTHLY',
     maxBranches: 1,
     maxMembers: 300,
     features: [
@@ -48,11 +82,17 @@ const DEFAULT_PLANS = [
   },
   {
     id: 'GROWTH_PRO',
-    name: 'Growth Pro',
-    tagline: 'MULTI-BRANCH & BIOMETRIC GATE',
+    name: 'Growth Pro Plan',
+    tagline: 'MULTI-BRANCH & BIOMETRICS',
     description: 'Our #1 plan for growing gyms with turnstile gates & multi-branch roaming.',
-    monthlyPrice: 99,
-    yearlyPrice: 79,
+    monthlyPrice: 4999,
+    yearlyPrice: 3999,
+    price: 4999,
+    duration: 30,
+    trialDays: 0,
+    isTrial: false,
+    planType: 'SUBSCRIPTION',
+    billingCycle: 'MONTHLY',
     maxBranches: 5,
     maxMembers: 1500,
     features: [
@@ -64,41 +104,27 @@ const DEFAULT_PLANS = [
       'Multi-Branch Consolidated P&L Analytics',
     ],
     buttonText: 'Select Growth Pro',
-    isPopular: true,
-  },
-  {
-    id: 'ENTERPRISE',
-    name: 'Enterprise Scale',
-    tagline: 'FRANCHISE CHAINS & CHAINS',
-    description: 'For multi-city fitness chains needing custom white-label branding & hardware API.',
-    monthlyPrice: 199,
-    yearlyPrice: 159,
-    maxBranches: 999,
-    maxMembers: 999999,
-    features: [
-      'Unlimited Gym Branches',
-      'Unlimited Active Members',
-      'Unlimited Turnstile & Face Recognition Gates',
-      'Custom White-Label Domain & Branding',
-      'Dedicated Platform Success Manager',
-      '99.99% Cloud Uptime SLA Agreement',
-    ],
-    buttonText: 'Select Enterprise Plan',
     isPopular: false,
   },
 ];
 
 const normalizeModalPlan = (p, idx) => {
+  const isTrial =
+    Boolean(p.isTrial) ||
+    p.planType === 'TRIAL' ||
+    (p.name && p.name.toLowerCase().includes('trial')) ||
+    p.price === 0 ||
+    p.id === 'FREE_TRIAL';
+
   const isFeatured =
     p.isPopular ||
     p.isFeatured ||
-    idx === 1 ||
-    p.name?.toLowerCase().includes('growth') ||
-    p.name?.toLowerCase().includes('pro') ||
-    p.name?.toLowerCase().includes('premium');
-  const monthlyPrice = Number(p.monthlyPrice || p.price) || 49;
+    isTrial ||
+    p.name?.toLowerCase().includes('growth');
+
+  const monthlyPrice = isTrial ? 0 : (Number(p.monthlyPrice || p.price) || 1999);
   const isLongDuration = (p.durationDays && p.durationDays >= 365) || p.type === 'ANNUAL';
-  const yearlyPrice = Number(p.yearlyPrice) || (isLongDuration ? monthlyPrice : Math.round(monthlyPrice * 0.8));
+  const yearlyPrice = isTrial ? 0 : (Number(p.yearlyPrice) || (isLongDuration ? monthlyPrice : Math.round(monthlyPrice * 0.8)));
 
   const features = Array.isArray(p.features)
     ? p.features
@@ -108,25 +134,29 @@ const normalizeModalPlan = (p, idx) => {
 
   return {
     id: p._id || p.id || `plan_${idx}`,
-    name: p.name || 'Standard Gym',
+    name: p.name || (isTrial ? '7 Days Free Trial' : 'Standard Gym'),
     tagline:
       p.tagline ||
-      (p.type
+      (isTrial
+        ? '7 DAYS FREE TRIAL'
+        : p.type
         ? `${p.type} TIER`
         : isFeatured
         ? 'MULTI-BRANCH & BIOMETRIC GATE'
-        : idx === 0
-        ? 'SINGLE BOUTIQUE CLUB'
-        : 'FRANCHISE & NETWORKS'),
-    description: p.description || 'All-in-one gym management & attendance solution.',
+        : 'SINGLE BOUTIQUE CLUB'),
+    description: p.description || (isTrial ? 'Instant access to all modules with ₹0 payment.' : 'All-in-one gym management & attendance solution.'),
     monthlyPrice,
     yearlyPrice,
     price: monthlyPrice,
-    durationDays: p.durationDays,
-    maxBranches: p.maxBranches !== undefined ? p.maxBranches : 5,
-    maxMembers: p.maxMembers !== undefined ? p.maxMembers : 1500,
+    duration: p.duration || (isTrial ? 7 : 30),
+    trialDays: p.trialDays || (isTrial ? 7 : 0),
+    isTrial,
+    planType: p.planType || (isTrial ? 'TRIAL' : 'SUBSCRIPTION'),
+    billingCycle: p.billingCycle || (isTrial ? 'TRIAL' : 'MONTHLY'),
+    maxBranches: p.maxBranches !== undefined ? p.maxBranches : (isTrial ? 1 : 5),
+    maxMembers: p.maxMembers !== undefined ? p.maxMembers : (isTrial ? 500 : 1500),
     features,
-    buttonText: p.buttonText || `Select ${p.name || 'Plan'}`,
+    buttonText: p.buttonText || (isTrial ? 'Start 7 Days Free Trial' : `Select ${p.name || 'Plan'}`),
     isPopular: isFeatured,
   };
 };
@@ -153,6 +183,16 @@ const AuthRegisterModal = ({ isOpen, onClose, onSwitchToLogin, preselectedPlan =
   const [currentStep, setCurrentStep] = useState('REGISTER'); // 'REGISTER' | 'SELECT_PLAN'
   const [billingCycle, setBillingCycle] = useState('monthly');
   const [activatingPlanId, setActivatingPlanId] = useState(null);
+  const [selectedPlanId, setSelectedPlanId] = useState(() => {
+    if (preselectedPlan?.id || preselectedPlan?._id) return preselectedPlan.id || preselectedPlan._id;
+    return 'FREE_TRIAL';
+  });
+
+  useEffect(() => {
+    if (preselectedPlan?.id || preselectedPlan?._id) {
+      setSelectedPlanId(preselectedPlan.id || preselectedPlan._id);
+    }
+  }, [preselectedPlan]);
 
   const [plansList, setPlansList] = useState(() => {
     const stored = getStoredAdminPlans();
@@ -389,11 +429,32 @@ const AuthRegisterModal = ({ isOpen, onClose, onSwitchToLogin, preselectedPlan =
           if (meResponse.data) {
             dispatch(setUser(meResponse.data));
           }
-        } catch (meError) {
-          // ignore
+        } catch (meErr) {
+          console.warn('Failed to fetch /api/auth/me:', meErr);
         }
 
-        // 2. Save Gym Details in Gym Owner Service
+        // 2. Automatically record Landing Enquiry in SuperAdmin!
+        const selectedPlanObj =
+          plansList.find((p) => p.id === selectedPlanId) ||
+          plansList.find((p) => p.isTrial) ||
+          plansList[0];
+
+        try {
+          await api.post('/api/public/inquiries', {
+            name: name.trim(),
+            email: email.trim().toLowerCase(),
+            phone: phone.trim(),
+            company: gymName.trim(),
+            city: city.trim(),
+            planName: selectedPlanObj?.name || '7 Days Free Trial',
+            source: 'REGISTRATION',
+            message: `Gym Registration: ${gymName.trim()} (${city.trim() || 'Facility'}) - Plan: ${selectedPlanObj?.name || '7 Days Free Trial'}`,
+          });
+        } catch (inqErr) {
+          console.warn('Inquiry record note:', inqErr);
+        }
+
+        // 3. Save Gym Details in Gym Owner Service
         try {
           const timeoutPromise = new Promise((_, reject) =>
             setTimeout(() => reject(new Error('timeout')), 4000)
@@ -423,32 +484,9 @@ const AuthRegisterModal = ({ isOpen, onClose, onSwitchToLogin, preselectedPlan =
           console.warn('Gym profile save note:', gymErr);
         }
 
-        // 3. If a plan was ALREADY selected on the landing page pricing table, activate it directly!
-        let chosenPlan = preselectedPlan;
-        if (!chosenPlan) {
-          try {
-            chosenPlan = JSON.parse(sessionStorage.getItem('selectedPlanOnSignup'));
-          } catch (e) {
-            chosenPlan = null;
-          }
-        }
-
-        if (chosenPlan && (chosenPlan.name || chosenPlan.planName || chosenPlan.id)) {
-          const matchedPlan =
-            plansList.find(
-              (p) =>
-                p.id?.toLowerCase() === (chosenPlan.id || '').toLowerCase() ||
-                p.name?.toLowerCase() === (chosenPlan.name || chosenPlan.planName || '').toLowerCase() ||
-                (chosenPlan.name || chosenPlan.planName || '').toLowerCase().includes(p.name?.toLowerCase())
-            ) || chosenPlan;
-
-          await handleActivatePlan(matchedPlan, token);
-          return;
-        }
-
-        // Otherwise advance to Step 2 (Plan Selection inside popup)
-        setIsSubmitting(false);
-        setCurrentStep('SELECT_PLAN');
+        // 4. Activate selected plan & enter dashboard directly
+        await handleActivatePlan(selectedPlanObj, token);
+        return;
       } else {
         onClose();
         navigate('/', { replace: true });
@@ -461,62 +499,33 @@ const AuthRegisterModal = ({ isOpen, onClose, onSwitchToLogin, preselectedPlan =
     }
   };
 
-  const confirmAndActivatePlan = async (plan) => {
-    const planTitle = plan?.name || plan?.planName || 'Growth Pro';
-    const monthlyPrice = plan?.monthlyPrice || plan?.price || 49;
-    const yearlyPrice = plan?.yearlyPrice || plan?.price || 39;
-    const price = billingCycle === 'monthly' ? monthlyPrice : yearlyPrice;
-    const cycleLabel = billingCycle === 'monthly' ? 'Monthly' : 'Annual (20% OFF)';
-
-    const result = await Swal.fire({
-      title: `Select ${planTitle}?`,
-      html: `
-        <div style="font-size:0.95rem; color:#cbd5e1; margin-top:8px; line-height:1.6;">
-          <p style="margin-bottom:6px;">
-            <strong>Plan Tier:</strong> <span style="color:#ff4444; font-weight:700;">${planTitle}</span>
-          </p>
-          <p style="margin-bottom:6px;">
-            <strong>Price:</strong> <span style="color:#ffffff; font-weight:700;">$${price}/month</span> (${cycleLabel})
-          </p>
-          <p style="margin-bottom:0; color:#94a3b8; font-size:0.85rem;">
-            Includes 14-day free trial. Do you want to proceed and activate this plan?
-          </p>
-        </div>
-      `,
-      icon: 'question',
-      showCancelButton: true,
-      confirmButtonText: 'Yes, Select Plan',
-      cancelButtonText: 'Cancel',
-      confirmButtonColor: '#ff2a2a',
-      cancelButtonColor: '#2b354f',
-      background: '#10141d',
-      color: '#ffffff',
-      reverseButtons: true,
-      focusConfirm: true,
-    });
-
-    if (result.isConfirmed) {
-      await handleActivatePlan(plan);
-    }
-  };
-
   const handleActivatePlan = async (plan, explicitToken = null) => {
-    const planId = plan?.id || 'GROWTH_PRO';
+    const planId = plan?.id || 'FREE_TRIAL';
     setActivatingPlanId(planId);
 
-    const planTitle = plan?.name || plan?.planName || 'Growth Pro';
-    const monthlyPrice = plan?.monthlyPrice || plan?.price || 49;
-    const yearlyPrice = plan?.yearlyPrice || plan?.price || 39;
+    const isTrialPlan =
+      Boolean(plan?.isTrial) ||
+      plan?.planType === 'TRIAL' ||
+      (plan?.name && plan.name.toLowerCase().includes('trial')) ||
+      plan?.monthlyPrice === 0 ||
+      plan?.price === 0;
+
+    const planTitle = plan?.name || (isTrialPlan ? '7 Days Free Trial' : 'Growth Pro Plan');
+    const monthlyPrice = isTrialPlan ? 0 : (plan?.monthlyPrice || plan?.price || 1999);
+    const yearlyPrice = isTrialPlan ? 0 : (plan?.yearlyPrice || plan?.price || 1599);
     const price = billingCycle === 'monthly' ? monthlyPrice : yearlyPrice;
-    const maxBranches = plan?.maxBranches || (planTitle.toLowerCase().includes('starter') ? 1 : 5);
-    const maxMembers = plan?.maxMembers || (planTitle.toLowerCase().includes('starter') ? 300 : 1500);
+    const maxBranches = plan?.maxBranches || 1;
+    const maxMembers = plan?.maxMembers || (isTrialPlan ? 500 : 1500);
 
     const planPayload = {
       planName: planTitle,
       maxBranches,
       maxMembers,
-      billingCycle: billingCycle.toUpperCase(),
+      billingCycle: isTrialPlan ? 'TRIAL' : billingCycle.toUpperCase(),
       price,
+      isTrial: isTrialPlan,
+      trialDays: isTrialPlan ? 7 : 0,
+      planType: isTrialPlan ? 'TRIAL' : 'SUBSCRIPTION',
     };
 
     try {
@@ -543,23 +552,22 @@ const AuthRegisterModal = ({ isOpen, onClose, onSwitchToLogin, preselectedPlan =
     onClose();
 
     const gymTitle = formData.gymName?.trim() || user?.gymName || user?.gym?.name || 'Your Gym';
-    const platformTitle = settings?.websiteTitle || 'Ro-Fitness';
 
     try {
       await Swal.fire({
-        title: `${planTitle} Activated!`,
-        text: `Welcome ${gymTitle}! Your gym facility workspace is now active on ${platformTitle} with a 14-Day Free Trial.`,
+        title: isTrialPlan ? '7 Days Free Trial Activated!' : `${planTitle} Activated!`,
+        text: isTrialPlan
+          ? `Welcome ${gymTitle}! Your 7-day free trial is now active with full access to all 65+ modules.`
+          : `Welcome ${gymTitle}! Your gym facility workspace is now active.`,
         icon: 'success',
-        confirmButtonText: 'Enter Gym Dashboard',
+        confirmButtonText: 'Enter Workspace',
         confirmButtonColor: '#ff2a2a',
         background: '#10141d',
         color: '#ffffff',
       });
-    } catch (swalErr) {
-      // ignore
-    }
+    } catch (swalErr) {}
 
-    navigate('/dashboard', { replace: true });
+    navigate('/workspace', { replace: true });
   };
 
   return (
@@ -933,6 +941,161 @@ const AuthRegisterModal = ({ isOpen, onClose, onSwitchToLogin, preselectedPlan =
                 </div>
               </div>
 
+              {/* --- SECTION 3: SELECT SUBSCRIPTION PLAN --- */}
+              <div className="mb-3">
+                <div className="d-flex align-items-center justify-content-between mb-2 pb-1 border-bottom border-secondary border-opacity-25 flex-wrap gap-2">
+                  <div className="d-flex align-items-center gap-2">
+                    <CreditCard size={15} className="text-red" />
+                    <span className="text-white fw-bold small text-uppercase" style={{ letterSpacing: '0.05em', fontSize: '0.78rem' }}>
+                      3. Select Subscription Plan
+                    </span>
+                  </div>
+                  <span
+                    className="badge d-inline-flex align-items-center gap-1"
+                    style={{
+                      background: 'rgba(34, 197, 94, 0.15)',
+                      border: '1px solid rgba(34, 197, 94, 0.4)',
+                      color: '#4ade80',
+                      fontSize: '0.68rem',
+                      fontWeight: '700',
+                      letterSpacing: '0.04em',
+                      padding: '3px 8px',
+                      borderRadius: '20px',
+                    }}
+                  >
+                    ⚡ 7 DAYS FREE TRIAL AVAILABLE
+                  </span>
+                </div>
+
+                <p className="text-muted small mb-2" style={{ fontSize: '0.78rem' }}>
+                  Choose your plan below. The <strong className="text-white">7 Days Free Trial</strong> gives you instant access to all 65+ admin modules with ₹0 payment.
+                </p>
+
+                <div className="d-flex flex-column gap-2 mb-3">
+                  {plansList.map((plan) => {
+                    const isSelected = selectedPlanId === plan.id;
+                    const isTrial =
+                      Boolean(plan.isTrial) ||
+                      plan.planType === 'TRIAL' ||
+                      (plan.name && plan.name.toLowerCase().includes('trial')) ||
+                      plan.price === 0;
+
+                    return (
+                      <div
+                        key={plan.id}
+                        onClick={() => setSelectedPlanId(plan.id)}
+                        className="p-2.5 rounded d-flex align-items-center justify-content-between cursor-pointer transition-all"
+                        style={{
+                          cursor: 'pointer',
+                          background: isSelected
+                            ? isTrial
+                              ? 'linear-gradient(90deg, rgba(34, 197, 94, 0.14) 0%, rgba(15, 20, 32, 0.95) 100%)'
+                              : 'linear-gradient(90deg, rgba(255, 42, 42, 0.14) 0%, rgba(15, 20, 32, 0.95) 100%)'
+                            : 'rgba(255, 255, 255, 0.03)',
+                          border: isSelected
+                            ? isTrial
+                              ? '1.5px solid #22c55e'
+                              : '1.5px solid #ff2a2a'
+                            : '1px solid rgba(255, 255, 255, 0.08)',
+                          boxShadow: isSelected
+                            ? isTrial
+                              ? '0 0 15px rgba(34, 197, 94, 0.2)'
+                              : '0 0 15px rgba(255, 42, 42, 0.2)'
+                            : 'none',
+                        }}
+                      >
+                        <div className="d-flex align-items-center gap-2.5">
+                          {/* Radio Checkbox */}
+                          <div
+                            className="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+                            style={{
+                              width: '20px',
+                              height: '20px',
+                              border: isSelected
+                                ? isTrial
+                                  ? '2px solid #22c55e'
+                                  : '2px solid #ff2a2a'
+                                : '2px solid rgba(255, 255, 255, 0.3)',
+                              background: isSelected
+                                ? isTrial
+                                  ? '#22c55e'
+                                  : '#ff2a2a'
+                                : 'transparent',
+                            }}
+                          >
+                            {isSelected && <Check size={12} className="text-white fw-bold" />}
+                          </div>
+
+                          <div>
+                            <div className="d-flex align-items-center gap-2 flex-wrap">
+                              <span className="fw-bold text-white" style={{ fontSize: '0.88rem' }}>
+                                {plan.name}
+                              </span>
+                              {isTrial ? (
+                                <span
+                                  className="badge"
+                                  style={{
+                                    background: '#22c55e',
+                                    color: '#000',
+                                    fontWeight: '800',
+                                    fontSize: '0.62rem',
+                                    borderRadius: '12px',
+                                    padding: '2px 6px',
+                                  }}
+                                >
+                                  ⚡ 7 DAYS FREE TRIAL
+                                </span>
+                              ) : plan.isPopular ? (
+                                <span
+                                  className="badge"
+                                  style={{
+                                    background: '#ff2a2a',
+                                    color: '#fff',
+                                    fontWeight: '800',
+                                    fontSize: '0.62rem',
+                                    borderRadius: '12px',
+                                    padding: '2px 6px',
+                                  }}
+                                >
+                                  POPULAR
+                                </span>
+                              ) : null}
+                            </div>
+                            <p className="text-muted m-0 small" style={{ fontSize: '0.75rem' }}>
+                              {isTrial
+                                ? 'All 65+ Modules Active • Valid for 7 Days • No Card Required'
+                                : plan.description || `${plan.maxBranches} Branch • Up to ${plan.maxMembers} Members`}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="text-end ps-2 flex-shrink-0">
+                          {isTrial ? (
+                            <div>
+                              <span className="fw-bold text-success" style={{ fontSize: '1rem' }}>
+                                FREE ₹0
+                              </span>
+                              <div className="text-muted" style={{ fontSize: '0.7rem' }}>
+                                7 Days Access
+                              </div>
+                            </div>
+                          ) : (
+                            <div>
+                              <span className="fw-bold text-white" style={{ fontSize: '0.95rem' }}>
+                                ₹{plan.price || plan.monthlyPrice}
+                              </span>
+                              <span className="text-muted" style={{ fontSize: '0.75rem' }}>
+                                /mo
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
               {/* Submit Button */}
               <button
                 type="submit"
@@ -943,11 +1106,11 @@ const AuthRegisterModal = ({ isOpen, onClose, onSwitchToLogin, preselectedPlan =
                 {isSubmitting ? (
                   <>
                     <Loader2 className="animate-spin" size={16} />
-                    <span>Registering Facility & Saving Details...</span>
+                    <span>Registering Facility & Setting up Demo...</span>
                   </>
                 ) : (
                   <>
-                    <span>Proceed to Select Plan</span>
+                    <span>Confirm Registration & Setup</span>
                     <ArrowRight size={16} />
                   </>
                 )}

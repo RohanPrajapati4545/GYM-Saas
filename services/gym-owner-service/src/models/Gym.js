@@ -77,7 +77,41 @@ const gymSchema = new mongoose.Schema(
     },
     planName: {
       type: String,
-      default: "Starter Plan",
+      default: "7 Days Free Trial",
+    },
+    planType: {
+      type: String,
+      enum: ["TRIAL", "SUBSCRIPTION", "PERPETUAL"],
+      default: "TRIAL",
+    },
+    billingCycle: {
+      type: String,
+      default: "TRIAL",
+    },
+    planPrice: {
+      type: Number,
+      default: 0,
+    },
+    planStartDate: {
+      type: Date,
+      default: Date.now,
+    },
+    planEndDate: {
+      type: Date,
+      default: () => new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+    },
+    isTrial: {
+      type: Boolean,
+      default: true,
+    },
+    trialDays: {
+      type: Number,
+      default: 7,
+    },
+    subscriptionStatus: {
+      type: String,
+      enum: ["TRIAL", "ACTIVE", "EXPIRED", "SUSPENDED"],
+      default: "TRIAL",
     },
     maxBranches: {
       type: Number,

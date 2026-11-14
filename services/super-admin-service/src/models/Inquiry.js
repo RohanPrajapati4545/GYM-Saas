@@ -23,7 +23,15 @@ const inquirySchema = new mongoose.Schema(
     },
     message: {
       type: String,
-      required: true,
+      default: "New Gym Registration & Trial Request",
+    },
+    planName: {
+      type: String,
+      default: "7 Days Free Trial",
+    },
+    city: {
+      type: String,
+      default: "",
     },
     source: {
       type: String,

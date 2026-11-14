@@ -28,6 +28,7 @@ import AdminBranches from './pages/admin/AdminBranches';
 import AdminUsers from './pages/admin/AdminUsers';
 import AdminPlans from './pages/admin/AdminPlans';
 import AdminInquiries from './pages/admin/AdminInquiries';
+import AdminAuditLogs from './pages/admin/AdminAuditLogs';
 import AdminCMS from './pages/admin/AdminCMS';
 import AdminSettings from './pages/admin/AdminSettings';
 
@@ -121,41 +122,53 @@ function App() {
           }
         />
 
+        {/* Gym Owner Workspace */}
         <Route
-          path="/dashboard"
+          path="/workspace"
           element={
             <ProtectedRoute>
               <Dashboard />
             </ProtectedRoute>
           }
         />
+        <Route path="/dashboard" element={<Navigate to="/workspace" replace />} />
 
-        {/* Dedicated Super Admin Login Routes accessed via /superadmin or /admin/login */}
+        {/* Dedicated Backoffice / Super Admin Login */}
         <Route
-          path="/superadmin"
+          path="/backoffice/login"
           element={
             <AdminGuestRoute>
               <SuperAdminLogin />
             </AdminGuestRoute>
           }
         />
-        <Route
-          path="/superadmin/login"
-          element={
-            <AdminGuestRoute>
-              <SuperAdminLogin />
-            </AdminGuestRoute>
-          }
-        />
-        <Route
-          path="/admin/login"
-          element={
-            <AdminGuestRoute>
-              <SuperAdminLogin />
-            </AdminGuestRoute>
-          }
-        />
+        {/* Legacy admin & superadmin route redirects to /backoffice/login */}
+        <Route path="/superadmin" element={<Navigate to="/backoffice/login" replace />} />
+        <Route path="/superadmin/login" element={<Navigate to="/backoffice/login" replace />} />
+        <Route path="/admin/login" element={<Navigate to="/backoffice/login" replace />} />
 
+        {/* Backoffice Protected Management Routes */}
+        <Route
+          path="/backoffice"
+          element={
+            <AdminProtectedRoute>
+              <AdminLayout />
+            </AdminProtectedRoute>
+          }
+        >
+          <Route index element={<Navigate to="/backoffice/dashboard" replace />} />
+          <Route path="dashboard" element={<AdminDashboard />} />
+          <Route path="gyms" element={<AdminGyms />} />
+          <Route path="branches" element={<AdminBranches />} />
+          <Route path="users" element={<AdminUsers />} />
+          <Route path="plans" element={<AdminPlans />} />
+          <Route path="inquiries" element={<AdminInquiries />} />
+          <Route path="audit-logs" element={<AdminAuditLogs />} />
+          <Route path="cms/landing" element={<AdminCMS />} />
+          <Route path="settings" element={<AdminSettings />} />
+        </Route>
+
+        {/* Admin Route Aliases */}
         <Route
           path="/admin"
           element={
@@ -164,13 +177,14 @@ function App() {
             </AdminProtectedRoute>
           }
         >
-          <Route index element={<Navigate to="/admin/dashboard" replace />} />
+          <Route index element={<Navigate to="/backoffice/dashboard" replace />} />
           <Route path="dashboard" element={<AdminDashboard />} />
           <Route path="gyms" element={<AdminGyms />} />
           <Route path="branches" element={<AdminBranches />} />
           <Route path="users" element={<AdminUsers />} />
           <Route path="plans" element={<AdminPlans />} />
           <Route path="inquiries" element={<AdminInquiries />} />
+          <Route path="audit-logs" element={<AdminAuditLogs />} />
           <Route path="cms/landing" element={<AdminCMS />} />
           <Route path="settings" element={<AdminSettings />} />
         </Route>

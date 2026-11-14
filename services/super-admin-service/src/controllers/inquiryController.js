@@ -2,18 +2,24 @@ const Inquiry = require("../models/Inquiry");
 
 const createInquiry = async (req, res) => {
   try {
-    const { name, email, phone, company, message, source } = req.body;
+    const { name, email, phone, company, message, source, planName, city } = req.body;
 
-    if (!name || !email || !message) {
-      return res.status(400).json({ message: "Name, email, and message are required" });
+    if (!name || !email) {
+      return res.status(400).json({ message: "Name and email are required" });
     }
+
+    const defaultMsg = company
+      ? `Registration / Demo Request for ${company} (${city || "Facility"}) - Plan: ${planName || "7 Days Free Trial"}`
+      : "New inquiry submitted from landing page";
 
     const inquiry = new Inquiry({
       name: name.trim(),
       email: email.trim().toLowerCase(),
       phone: phone || "",
       company: company || "",
-      message: message.trim(),
+      city: city || "",
+      planName: planName || "7 Days Free Trial",
+      message: message ? message.trim() : defaultMsg,
       source: source || "LANDING_PAGE",
       status: "NEW",
     });

@@ -49,6 +49,67 @@ import {
   CreditCard,
 } from 'lucide-react';
 
+const FALLBACK_PLANS = [
+  {
+    _id: 'STARTER',
+    name: 'Starter Gym Plan',
+    tagline: 'SINGLE BOUTIQUE CLUB',
+    description: 'Perfect for standalone gym clubs and single-owner fitness facilities.',
+    price: 1999,
+    monthlyPrice: 1999,
+    yearlyPrice: 1599,
+    maxBranches: 1,
+    maxMembers: 300,
+    features: [
+      '1 Gym Location Branch',
+      'Up to 300 Active Members',
+      'WhatsApp Invoicing & Receipts',
+      'Biometric / RFID Attendance Tracking',
+      'Staff & Trainer Attendance Logs',
+      'Standard Support',
+    ],
+  },
+  {
+    _id: 'GROWTH_PRO',
+    name: 'Growth Pro Plan',
+    tagline: 'MULTI-BRANCH & BIOMETRIC GATE',
+    description: 'Our most popular plan for expanding gyms requiring multi-branch control & turnstiles.',
+    price: 4999,
+    monthlyPrice: 4999,
+    yearlyPrice: 3999,
+    maxBranches: 5,
+    maxMembers: 1500,
+    isPopular: true,
+    features: [
+      'Up to 5 Gym Branches',
+      'Up to 1,500 Active Members',
+      'Full Biometric & RFID Turnstile Gate Access',
+      'Multi-Branch Consolidated Analytics',
+      'Coach & Trainer PT Commission Management',
+      'Priority WhatsApp & Phone Support',
+    ],
+  },
+  {
+    _id: 'ENTERPRISE',
+    name: 'Enterprise Scale Plan',
+    tagline: 'FRANCHISE NETWORKS & CHAINS',
+    description: 'Unlimited capacity for premium fitness chains and multi-city franchises.',
+    price: 9999,
+    monthlyPrice: 9999,
+    yearlyPrice: 7999,
+    maxBranches: 999,
+    maxMembers: 999999,
+    features: [
+      'Unlimited Gym Branches',
+      'Unlimited Active Members',
+      'Unlimited Turnstile & Facial Recognition Gates',
+      'Custom White-Label Branding',
+      'Dedicated Account Manager',
+      '24/7 Dedicated Priority Hotline',
+    ],
+  },
+];
+
 const Dashboard = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
@@ -135,15 +196,21 @@ const Dashboard = () => {
   });
   const [savingSpecs, setSavingSpecs] = useState(false);
 
+  // Plan Renewal & Trial States
+  const [availablePlans, setAvailablePlans] = useState([]);
+  const [showRenewModal, setShowRenewModal] = useState(false);
+  const [renewingPlanId, setRenewingPlanId] = useState(null);
+  const [renewCycle, setRenewCycle] = useState('monthly');
+
   const handleLogout = () => {
     Swal.fire({
-      title: 'Sign Out?',
+      title: 'Logout?',
       text: 'Are you sure you want to end your gym owner session?',
       icon: 'question',
       showCancelButton: true,
       confirmButtonColor: '#ff2a2a',
       cancelButtonColor: '#1e2433',
-      confirmButtonText: 'Yes, Sign Out',
+      confirmButtonText: 'Yes, Logout',
       cancelButtonText: 'Cancel',
       background: '#10141d',
       color: '#ffffff',
@@ -154,8 +221,8 @@ const Dashboard = () => {
         localStorage.removeItem('gymSelectedPlan');
         dispatch(clearAuth());
         Swal.fire({
-          title: 'Signed Out',
-          text: 'You have been signed out successfully.',
+          title: 'Logged Out',
+          text: 'You have been logged out successfully.',
           icon: 'success',
           timer: 1000,
           showConfirmButton: false,
@@ -177,13 +244,14 @@ const Dashboard = () => {
   const loadData = async () => {
     try {
       setLoading(true);
-      const [dashRes, branchRes, mgrRes, memRes, attRes, gymRes] = await Promise.allSettled([
+      const [dashRes, branchRes, mgrRes, memRes, attRes, gymRes, plansRes] = await Promise.allSettled([
         gymOwnerApi.get('/api/owner/dashboard/stats'),
         gymOwnerApi.get('/api/owner/branches'),
         gymOwnerApi.get('/api/owner/branch-managers'),
         gymOwnerApi.get('/api/owner/members'),
         gymOwnerApi.get('/api/owner/attendance'),
         gymOwnerApi.get('/api/owner/gym/profile'),
+        gymOwnerApi.get('/api/public/plans'),
       ]);
 
       if (dashRes.status === 'fulfilled' && dashRes.value.data?.success) {
@@ -200,6 +268,9 @@ const Dashboard = () => {
       }
       if (attRes.status === 'fulfilled' && attRes.value.data?.success) {
         setAttendanceLogs(attRes.value.data.data);
+      }
+      if (plansRes.status === 'fulfilled' && plansRes.value.data?.success && Array.isArray(plansRes.value.data.data)) {
+        setAvailablePlans(plansRes.value.data.data.filter((p) => p.isActive !== false));
       }
       if (gymRes.status === 'fulfilled' && gymRes.value.data?.success) {
         const gymData = gymRes.value.data.data;
@@ -236,6 +307,57 @@ const Dashboard = () => {
   useEffect(() => {
     loadData();
   }, []);
+
+  const handleRenewPlan = async (plan) => {
+    try {
+      setRenewingPlanId(plan._id || plan.id);
+      const isYearly = renewCycle === 'yearly';
+      const monthlyRate = Number(plan.price || plan.monthlyPrice) || 1999;
+      const yearlyRate = Number(plan.yearlyPrice) || Math.round(monthlyRate * 0.8);
+      const price = isYearly ? yearlyRate : monthlyRate;
+
+      const payload = {
+        planName: plan.name || plan.planName,
+        maxBranches: plan.maxBranches || 1,
+        maxMembers: plan.maxMembers || 500,
+        billingCycle: isYearly ? 'YEARLY' : 'MONTHLY',
+        price,
+        planType: 'SUBSCRIPTION',
+        isTrial: false,
+        trialDays: 0,
+      };
+
+      const res = await gymOwnerApi.post('/api/owner/gym/select-plan', payload);
+      if (res.data?.success) {
+        localStorage.setItem(
+          'gymSelectedPlan',
+          JSON.stringify({ ...payload, activatedAt: new Date().toISOString() })
+        );
+        setShowRenewModal(false);
+        await Swal.fire({
+          title: 'Plan Activated Successfully! 🎉',
+          text: `Your ${payload.planName} has been renewed and activated. All gym modules are unlocked!`,
+          icon: 'success',
+          confirmButtonColor: '#ff2a2a',
+          background: '#10141d',
+          color: '#ffffff',
+        });
+        loadData();
+      }
+    } catch (err) {
+      console.error('Renew plan error:', err);
+      Swal.fire({
+        title: 'Renewal Failed',
+        text: err.response?.data?.message || 'Could not renew plan. Please try again.',
+        icon: 'error',
+        confirmButtonColor: '#ff2a2a',
+        background: '#10141d',
+        color: '#ffffff',
+      });
+    } finally {
+      setRenewingPlanId(null);
+    }
+  };
 
   // --- QUICK SPECS HANDLER (2-3 FIELDS) ---
   const handleSaveQuickSpecs = async (e) => {
@@ -590,6 +712,17 @@ const Dashboard = () => {
   })();
 
   const activePlanName = gymProfile?.planName || savedPlan?.planName || 'Growth Pro';
+  const isTrial = Boolean(gymProfile?.isTrial) || gymProfile?.planType === 'TRIAL' || Boolean(gymProfile?.planName?.toLowerCase().includes('trial'));
+  const isExpired = Boolean(gymProfile?.isExpired) || gymProfile?.subscriptionStatus === 'EXPIRED';
+  const daysLeft = typeof gymProfile?.daysLeft === 'number' ? gymProfile.daysLeft : 7;
+  const trialEndDateStr = gymProfile?.planEndDate
+    ? new Date(gymProfile.planEndDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+    : '7 Days Access';
+
+  const paidAvailablePlans = availablePlans.filter(
+    (p) => !p.isTrial && p.planType !== 'TRIAL' && (Number(p.price || p.monthlyPrice) > 0)
+  );
+  const displayRenewalPlans = paidAvailablePlans.length > 0 ? paidAvailablePlans : FALLBACK_PLANS;
 
   const metrics = dashboardData?.metrics || {
     totalBranches: branches.length,
@@ -608,7 +741,7 @@ const Dashboard = () => {
       {/* Sidebar Navigation */}
       <aside className="dashboard-sidebar d-none d-lg-flex">
         <div className="sidebar-brand">
-          <DynamicLogo size="medium" subtitle="GYM OWNER PORTAL" />
+          <DynamicLogo size="medium" subtitle="OWNER WORKSPACE" />
         </div>
 
         <div className="sidebar-user-preview">
@@ -619,14 +752,21 @@ const Dashboard = () => {
             <p className="user-name-small">{user?.name || 'Franchise Owner'}</p>
             <div className="d-flex align-items-center gap-1 mt-1 flex-wrap">
               <span className="user-role-badge">GYM OWNER</span>
-              <Link
-                to="/select-plan"
-                className="badge bg-danger text-white text-decoration-none"
-                style={{ fontSize: '0.65rem', padding: '2px 6px', letterSpacing: '0.04em' }}
-                title="Change Subscription Plan"
+              <button
+                type="button"
+                onClick={() => setShowRenewModal(true)}
+                className={`badge border-0 ${
+                  isExpired
+                    ? 'bg-danger text-white'
+                    : isTrial
+                    ? 'bg-warning text-dark fw-bold'
+                    : 'bg-danger text-white'
+                }`}
+                style={{ fontSize: '0.65rem', padding: '3px 8px', letterSpacing: '0.04em', cursor: 'pointer' }}
+                title={isExpired ? 'Trial Expired - Renew Plan' : isTrial ? `${daysLeft} Days Free Trial Left` : 'Active Subscription'}
               >
-                {activePlanName}
-              </Link>
+                {isExpired ? '🔒 EXPIRED (RENEW)' : isTrial ? `⚡ TRIAL (${daysLeft}d)` : activePlanName}
+              </button>
             </div>
           </div>
         </div>
@@ -658,7 +798,7 @@ const Dashboard = () => {
         <div className="sidebar-footer">
           <button onClick={handleLogout} className="sidebar-logout-btn" id="logout-btn">
             <LogOut size={16} />
-            <span>Sign Out</span>
+            <span>Logout</span>
           </button>
         </div>
       </aside>
@@ -676,7 +816,7 @@ const Dashboard = () => {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="d-flex align-items-center justify-content-between mb-4 pb-3 border-bottom border-dark">
-              <DynamicLogo size="small" subtitle="OWNER PORTAL" />
+              <DynamicLogo size="small" subtitle="OWNER WORKSPACE" />
               <button className="btn text-white p-1" onClick={() => setMobileDrawerOpen(false)}>
                 <X size={20} />
               </button>
@@ -710,7 +850,7 @@ const Dashboard = () => {
             <div className="pt-3 border-top border-dark mt-auto">
               <button onClick={handleLogout} className="sidebar-logout-btn">
                 <LogOut size={16} />
-                <span>Sign Out</span>
+                <span>Logout</span>
               </button>
             </div>
           </div>
@@ -728,12 +868,40 @@ const Dashboard = () => {
               <h2 className="page-heading">{menuItems.find((m) => m.id === activeTab)?.label || activeTab}</h2>
               <p className="page-subheading">
                 Gym: <strong className="text-white">{gymProfile?.name || 'Ro-Fitness'}</strong> • Plan:{' '}
-                <span className="highlight-badge">{gymProfile?.planName || 'Franchise Growth Pro'}</span>
+                {isExpired ? (
+                  <span className="badge bg-danger text-white" style={{ fontSize: '0.75rem' }}>
+                    🔒 LOCKED (TRIAL EXPIRED)
+                  </span>
+                ) : isTrial ? (
+                  <span className="badge bg-warning text-dark fw-bold" style={{ fontSize: '0.75rem' }}>
+                    ⚡ 7-Days Free Trial ({daysLeft} Days Left)
+                  </span>
+                ) : (
+                  <span className="highlight-badge">{gymProfile?.planName || 'Franchise Growth Pro'}</span>
+                )}
               </p>
             </div>
           </div>
 
-          <div className="d-flex align-items-center gap-3">
+          <div className="d-flex align-items-center gap-2">
+            <button
+              type="button"
+              className={`btn btn-sm d-flex align-items-center gap-1 ${
+                isExpired
+                  ? 'btn-danger fw-bold'
+                  : isTrial
+                  ? 'btn-warning text-dark fw-bold'
+                  : 'btn-outline-secondary text-white border-dark'
+              }`}
+              onClick={() => setShowRenewModal(true)}
+              title="Renew or Upgrade Gym Subscription Plan"
+            >
+              <CreditCard size={14} />
+              <span className="d-none d-sm-inline">
+                {isExpired ? 'Renew Plan (Expired)' : isTrial ? `Renew Plan (${daysLeft}d)` : 'Renew Plan'}
+              </span>
+            </button>
+
             <button
               className="btn btn-outline-secondary btn-sm d-flex align-items-center gap-2 text-white border-dark"
               onClick={loadData}
@@ -800,8 +968,198 @@ const Dashboard = () => {
               </div>
             </div>
           )}
-          {/* =================== TAB 1: OVERVIEW =================== */}
-          {activeTab === 'Overview' && (
+
+          {/* 7-Days Free Trial Active Countdown Banner */}
+          {isTrial && !isExpired && (
+            <div
+              className="d-flex flex-wrap align-items-center justify-content-between p-3 mb-4 rounded-3"
+              style={{
+                background: 'linear-gradient(90deg, rgba(234, 179, 8, 0.14) 0%, rgba(20, 24, 36, 0.95) 100%)',
+                border: '1px solid rgba(234, 179, 8, 0.45)',
+                boxShadow: '0 4px 20px rgba(0,0,0,0.3)',
+              }}
+            >
+              <div className="d-flex align-items-center gap-3">
+                <div
+                  className="rounded-2 p-2 d-flex align-items-center justify-content-center flex-shrink-0"
+                  style={{ background: 'rgba(234, 179, 8, 0.2)', border: '1px solid rgba(234, 179, 8, 0.5)' }}
+                >
+                  <Zap size={22} className="text-warning" />
+                </div>
+                <div>
+                  <div className="d-flex align-items-center gap-2 flex-wrap">
+                    <h6 className="m-0 fw-bold text-white fs-6">7-Days Free Trial Active</h6>
+                    <span className="badge bg-warning text-dark fw-bold" style={{ fontSize: '0.75rem' }}>
+                      ⚡ {daysLeft} Days Remaining
+                    </span>
+                  </div>
+                  <p className="m-0 text-silver small" style={{ fontSize: '0.82rem' }}>
+                    Valid until <strong>{trialEndDateStr}</strong>. All modules (Branches, Members, RFID Gates) are active.
+                  </p>
+                </div>
+              </div>
+              <div className="d-flex align-items-center gap-2 mt-2 mt-sm-0">
+                <button
+                  type="button"
+                  className="btn btn-sm btn-warning text-dark px-3 py-1 fw-bold d-flex align-items-center gap-1"
+                  style={{ fontSize: '0.82rem', borderRadius: '6px' }}
+                  onClick={() => setShowRenewModal(true)}
+                >
+                  <Sparkles size={14} />
+                  <span>Upgrade / Renew Plan</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* =================== LOCKED SCREEN WHEN TRIAL / SUBSCRIPTION IS EXPIRED =================== */}
+          {isExpired ? (
+            <div
+              className="p-4 p-md-5 my-2 rounded-4 text-center"
+              style={{
+                background: 'linear-gradient(180deg, rgba(255, 42, 42, 0.08) 0%, rgba(13, 17, 23, 0.98) 100%)',
+                border: '1px solid rgba(255, 42, 42, 0.4)',
+                boxShadow: '0 12px 40px rgba(0, 0, 0, 0.7)',
+              }}
+            >
+              <div
+                className="rounded-circle mx-auto mb-3 d-flex align-items-center justify-content-center"
+                style={{
+                  width: '80px',
+                  height: '80px',
+                  background: 'rgba(255, 42, 42, 0.15)',
+                  border: '2px solid #ff2a2a',
+                  boxShadow: '0 0 30px rgba(255, 42, 42, 0.35)',
+                }}
+              >
+                <Lock size={38} className="text-red" />
+              </div>
+
+              <span className="badge bg-danger text-white px-3 py-1 mb-2" style={{ letterSpacing: '0.08em', fontSize: '0.75rem' }}>
+                ACCESS LOCKED • 7 DAYS FREE TRIAL EXPIRED
+              </span>
+
+              <h2 className="font-hero fw-bold text-white mb-2" style={{ fontSize: '2.2rem' }}>
+                YOUR FREE TRIAL PERIOD HAS EXPIRED
+              </h2>
+
+              <p className="text-silver mx-auto mb-4" style={{ maxWidth: '680px', fontSize: '0.95rem', lineHeight: '1.6' }}>
+                Aapka 7 Days Free Demo period complete ho gaya hai. Abhi sare gym modules (Branches, Members Directory, Biometric / RFID Attendance, Staff Management) locked hain. Apni gym seamlessly continue manage karne ke liye kripya apna subscription plan renew ya activate karein.
+              </p>
+
+              {/* Cycle Toggle */}
+              <div className="d-flex justify-content-center align-items-center gap-3 mb-4">
+                <span className={renewCycle === 'monthly' ? 'text-white fw-bold' : 'text-muted'}>Monthly Billing</span>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-secondary px-3 py-1 text-white border-dark"
+                  onClick={() => setRenewCycle((prev) => (prev === 'monthly' ? 'yearly' : 'monthly'))}
+                >
+                  Switch to {renewCycle === 'monthly' ? 'Annual (20% OFF)' : 'Monthly'}
+                </button>
+                <span className={renewCycle === 'yearly' ? 'text-warning fw-bold' : 'text-muted'}>
+                  Annual (Save 20%)
+                </span>
+              </div>
+
+              {/* Renewal Plans Cards */}
+              <div className="row g-4 text-start justify-content-center">
+                {displayRenewalPlans.map((plan) => {
+                  const isYearly = renewCycle === 'yearly';
+                  const monthlyRate = Number(plan.price || plan.monthlyPrice) || 1999;
+                  const yearlyRate = Number(plan.yearlyPrice) || Math.round(monthlyRate * 0.8);
+                  const price = isYearly ? yearlyRate : monthlyRate;
+                  const isPopular =
+                    plan.isPopular ||
+                    plan.name?.toLowerCase().includes('growth') ||
+                    plan.name?.toLowerCase().includes('pro');
+
+                  return (
+                    <div key={plan._id || plan.id} className="col-12 col-md-6 col-lg-4">
+                      <div
+                        className="p-4 rounded-3 h-100 d-flex flex-column"
+                        style={{
+                          backgroundColor: '#10141d',
+                          border: isPopular ? '2px solid #ff2a2a' : '1px solid rgba(255, 255, 255, 0.1)',
+                          boxShadow: isPopular ? '0 0 25px rgba(255,42,42,0.25)' : 'none',
+                          position: 'relative',
+                        }}
+                      >
+                        {isPopular && (
+                          <div
+                            className="position-absolute top-0 start-50 translate-middle badge bg-danger text-white px-3 py-1"
+                            style={{ fontSize: '0.72rem', letterSpacing: '0.06em' }}
+                          >
+                            RECOMMENDED
+                          </div>
+                        )}
+                        <h4 className="font-hero text-white mb-1">{plan.name}</h4>
+                        <p className="text-muted small mb-3">
+                          {plan.description || plan.tagline || 'Comprehensive gym management system'}
+                        </p>
+
+                        <div className="mb-3">
+                          <span className="font-hero text-white fw-bold" style={{ fontSize: '2.2rem' }}>
+                            ₹{price}
+                          </span>
+                          <span className="text-muted small"> / month</span>
+                        </div>
+
+                        <div className="py-2 border-top border-bottom border-dark mb-3">
+                          <div className="d-flex justify-content-between text-silver small mb-1">
+                            <span>Branch Locations:</span>
+                            <strong className="text-white">
+                              {plan.maxBranches >= 999 ? 'Unlimited' : plan.maxBranches}
+                            </strong>
+                          </div>
+                          <div className="d-flex justify-content-between text-silver small">
+                            <span>Member Capacity:</span>
+                            <strong className="text-white">
+                              {plan.maxMembers >= 99999 ? 'Unlimited' : plan.maxMembers}
+                            </strong>
+                          </div>
+                        </div>
+
+                        <ul className="list-unstyled d-flex flex-column gap-2 mb-4 flex-grow-1">
+                          {(plan.features || [
+                            'Full Module Access',
+                            'Turnstile Gate RFID Cloud Sync',
+                            'WhatsApp Automated Invoicing',
+                            'Staff & Trainer Logs',
+                          ])
+                            .slice(0, 5)
+                            .map((f, i) => (
+                              <li key={i} className="d-flex align-items-center gap-2 text-silver small">
+                                <CheckCircle2 size={15} className="text-success flex-shrink-0" />
+                                <span>{f}</span>
+                              </li>
+                            ))}
+                        </ul>
+
+                        <button
+                          type="button"
+                          className={isPopular ? 'btn-red w-100 py-2' : 'btn btn-outline-light w-100 py-2 fw-semibold'}
+                          disabled={renewingPlanId === (plan._id || plan.id)}
+                          onClick={() => handleRenewPlan(plan)}
+                        >
+                          {renewingPlanId === (plan._id || plan.id) ? (
+                            <span className="d-flex align-items-center justify-content-center gap-2">
+                              <Loader2 className="animate-spin" size={16} /> Renewing...
+                            </span>
+                          ) : (
+                            <span>⚡ Renew & Unlock All Modules</span>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <>
+              {/* =================== TAB 1: OVERVIEW =================== */}
+              {activeTab === 'Overview' && (
             <div>
               {/* Metric Stat Cards */}
               <div className="stats-grid">
@@ -1557,6 +1915,8 @@ const Dashboard = () => {
               </div>
             </div>
           )}
+            </>
+          )}
         </div>
       </main>
 
@@ -2042,6 +2402,156 @@ const Dashboard = () => {
                 </div>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* =================== MODAL: SUBSCRIPTION PLAN RENEWAL & UPGRADE =================== */}
+      {showRenewModal && (
+        <div className="custom-modal-backdrop" onClick={() => setShowRenewModal(false)} style={{ zIndex: 1100 }}>
+          <div
+            className="custom-modal-card"
+            style={{
+              maxWidth: '960px',
+              border: '1px solid rgba(255, 42, 42, 0.4)',
+              boxShadow: '0 0 30px rgba(0,0,0,0.85), 0 0 20px rgba(255,42,42,0.2)',
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="d-flex align-items-center justify-content-between mb-4 pb-3 border-bottom border-dark">
+              <div className="d-flex align-items-center gap-3">
+                <div
+                  className="rounded-circle p-2 d-flex align-items-center justify-content-center"
+                  style={{ background: 'rgba(255, 42, 42, 0.15)', border: '1px solid #ff2a2a' }}
+                >
+                  <CreditCard size={22} className="text-red" />
+                </div>
+                <div>
+                  <h3 className="font-hero fs-4 text-white m-0">Subscription Plans & Renewal</h3>
+                  <p className="text-muted m-0" style={{ fontSize: '0.82rem' }}>
+                    Select an official plan tier to activate or extend modules for <strong>{gymProfile?.name || 'Your Gym'}</strong>
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="btn text-secondary p-1"
+                onClick={() => setShowRenewModal(false)}
+                title="Close"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            {/* Billing Cycle Switch */}
+            <div className="d-flex justify-content-center align-items-center gap-3 mb-4">
+              <span className={renewCycle === 'monthly' ? 'text-white fw-bold' : 'text-muted'}>Monthly Billing</span>
+              <button
+                type="button"
+                className="btn btn-sm btn-outline-secondary px-3 py-1 text-white border-dark"
+                onClick={() => setRenewCycle((prev) => (prev === 'monthly' ? 'yearly' : 'monthly'))}
+              >
+                Switch to {renewCycle === 'monthly' ? 'Annual (20% OFF)' : 'Monthly'}
+              </button>
+              <span className={renewCycle === 'yearly' ? 'text-warning fw-bold' : 'text-muted'}>
+                Annual (Save 20%)
+              </span>
+            </div>
+
+            {/* Plans Grid */}
+            <div className="row g-4 text-start">
+              {displayRenewalPlans.map((plan) => {
+                const isYearly = renewCycle === 'yearly';
+                const monthlyRate = Number(plan.price || plan.monthlyPrice) || 1999;
+                const yearlyRate = Number(plan.yearlyPrice) || Math.round(monthlyRate * 0.8);
+                const price = isYearly ? yearlyRate : monthlyRate;
+                const isPopular =
+                  plan.isPopular ||
+                  plan.name?.toLowerCase().includes('growth') ||
+                  plan.name?.toLowerCase().includes('pro');
+
+                return (
+                  <div key={plan._id || plan.id} className="col-12 col-md-6 col-lg-4">
+                    <div
+                      className="p-4 rounded-3 h-100 d-flex flex-column"
+                      style={{
+                        backgroundColor: '#0a0d14',
+                        border: isPopular ? '2px solid #ff2a2a' : '1px solid rgba(255, 255, 255, 0.1)',
+                        boxShadow: isPopular ? '0 0 20px rgba(255,42,42,0.2)' : 'none',
+                        position: 'relative',
+                      }}
+                    >
+                      {isPopular && (
+                        <div
+                          className="position-absolute top-0 start-50 translate-middle badge bg-danger text-white px-3 py-1"
+                          style={{ fontSize: '0.7rem', letterSpacing: '0.06em' }}
+                        >
+                          RECOMMENDED
+                        </div>
+                      )}
+
+                      <h4 className="font-hero text-white mb-1">{plan.name}</h4>
+                      <p className="text-muted small mb-3">
+                        {plan.description || plan.tagline || 'Gym operations & biometric IoT sync'}
+                      </p>
+
+                      <div className="mb-3">
+                        <span className="font-hero text-white fw-bold" style={{ fontSize: '2rem' }}>
+                          ₹{price}
+                        </span>
+                        <span className="text-muted small"> / month</span>
+                      </div>
+
+                      <div className="py-2 border-top border-bottom border-dark mb-3">
+                        <div className="d-flex justify-content-between text-silver small mb-1">
+                          <span>Branch Locations:</span>
+                          <strong className="text-white">
+                            {plan.maxBranches >= 999 ? 'Unlimited' : plan.maxBranches}
+                          </strong>
+                        </div>
+                        <div className="d-flex justify-content-between text-silver small">
+                          <span>Member Capacity:</span>
+                          <strong className="text-white">
+                            {plan.maxMembers >= 99999 ? 'Unlimited' : plan.maxMembers}
+                          </strong>
+                        </div>
+                      </div>
+
+                      <ul className="list-unstyled d-flex flex-column gap-2 mb-4 flex-grow-1">
+                        {(plan.features || [
+                          'Full Module Access',
+                          'Turnstile Gate RFID Cloud Sync',
+                          'WhatsApp Automated Invoicing',
+                          'Staff & Trainer Logs',
+                        ])
+                          .slice(0, 5)
+                          .map((f, i) => (
+                            <li key={i} className="d-flex align-items-center gap-2 text-silver small">
+                              <CheckCircle2 size={15} className="text-success flex-shrink-0" />
+                              <span>{f}</span>
+                            </li>
+                          ))}
+                      </ul>
+
+                      <button
+                        type="button"
+                        className={isPopular ? 'btn-red w-100 py-2' : 'btn btn-outline-light w-100 py-2 fw-semibold'}
+                        disabled={renewingPlanId === (plan._id || plan.id)}
+                        onClick={() => handleRenewPlan(plan)}
+                      >
+                        {renewingPlanId === (plan._id || plan.id) ? (
+                          <span className="d-flex align-items-center justify-content-center gap-2">
+                            <Loader2 className="animate-spin" size={16} /> Processing...
+                          </span>
+                        ) : (
+                          <span>⚡ Activate / Renew Plan</span>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </div>
       )}

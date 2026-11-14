@@ -16,7 +16,7 @@ const AdminProtectedRoute = ({ children }) => {
   }
 
   if (!isAuthenticated) {
-    return <Navigate to="/admin/login" state={{ from: location }} replace />;
+    return <Navigate to="/backoffice/login" state={{ from: location }} replace />;
   }
 
   return children;

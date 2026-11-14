@@ -34,20 +34,25 @@ const getPlanById = async (req, res) => {
 
 const createPlan = async (req, res) => {
   try {
-    const { name, description, price, yearlyPrice, tagline, billingCycle, duration, features, maxBranches, maxMembers, isPopular, isActive } = req.body;
+    const { name, description, price, yearlyPrice, tagline, billingCycle, duration, features, maxBranches, maxMembers, isPopular, isActive, planType, trialDays, isTrial } = req.body;
 
     if (!name || price === undefined) {
       return res.status(400).json({ message: "Plan name and price are required" });
     }
 
+    const calculatedIsTrial = Boolean(isTrial) || planType === "TRIAL" || name.toLowerCase().includes("trial");
+
     const plan = new Plan({
       name: name.trim(),
       description: description || "",
-      tagline: tagline ? tagline.trim() : "",
-      price: Number(price),
-      yearlyPrice: yearlyPrice !== undefined ? Number(yearlyPrice) : Math.round(Number(price) * 0.8),
-      billingCycle: billingCycle || "MONTHLY",
+      tagline: tagline ? tagline.trim() : (calculatedIsTrial ? "7 DAYS FREE TRIAL" : ""),
+      price: calculatedIsTrial ? 0 : Number(price),
+      yearlyPrice: calculatedIsTrial ? 0 : (yearlyPrice !== undefined ? Number(yearlyPrice) : Math.round(Number(price) * 0.8)),
+      planType: planType || (calculatedIsTrial ? "TRIAL" : "SUBSCRIPTION"),
+      billingCycle: calculatedIsTrial ? "TRIAL" : (billingCycle || "MONTHLY"),
       duration: Number(duration) || 1,
+      trialDays: Number(trialDays) || 7,
+      isTrial: calculatedIsTrial,
       features: Array.isArray(features) ? features : (typeof features === "string" ? features.split(",").map(s => s.trim()) : []),
       maxBranches: Number(maxBranches) || 1,
       maxMembers: Number(maxMembers) || 100,

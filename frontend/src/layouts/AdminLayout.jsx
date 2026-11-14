@@ -16,6 +16,7 @@ import {
   Menu,
   X,
   ShieldCheck,
+  ShieldAlert,
   Bell,
   Search,
 } from 'lucide-react';
@@ -29,39 +30,41 @@ const AdminLayout = () => {
 
   const handleLogout = () => {
     Swal.fire({
-      title: 'Sign Out?',
+      title: 'Logout?',
       text: 'Are you sure you want to end your Super Admin session?',
       icon: 'warning',
       showCancelButton: true,
       confirmButtonColor: '#ff2a2a',
       cancelButtonColor: '#1e2433',
-      confirmButtonText: 'Yes, Sign Out',
+      confirmButtonText: 'Yes, Logout',
+      cancelButtonText: 'Cancel',
       background: '#10141d',
       color: '#ffffff',
     }).then((result) => {
       if (result.isConfirmed) {
         dispatch(clearAdminAuth());
-        navigate('/admin/login', { replace: true });
+        navigate('/', { replace: true });
       }
     });
   };
 
   const navItems = [
-    { to: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { to: '/admin/gyms', label: 'Gyms', icon: Building2 },
-    { to: '/admin/branches', label: 'Branches', icon: GitBranch },
-    { to: '/admin/users', label: 'Platform Users', icon: Users },
-    { to: '/admin/plans', label: 'Plans & Pricing', icon: CreditCard },
-    { to: '/admin/inquiries', label: 'Inquiries & CRM', icon: MessageSquare },
-    { to: '/admin/cms/landing', label: 'Landing Page CMS', icon: Globe },
-    { to: '/admin/settings', label: 'Site Settings', icon: Settings },
+    { to: '/backoffice/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { to: '/backoffice/gyms', label: 'Gyms', icon: Building2 },
+    { to: '/backoffice/branches', label: 'Branches', icon: GitBranch },
+    { to: '/backoffice/users', label: 'Platform Users', icon: Users },
+    { to: '/backoffice/plans', label: 'Plans & Pricing', icon: CreditCard },
+    { to: '/backoffice/inquiries', label: 'Inquiries & CRM', icon: MessageSquare },
+    { to: '/backoffice/audit-logs', label: 'Audit Logs', icon: ShieldAlert },
+    { to: '/backoffice/cms/landing', label: 'Landing Page CMS', icon: Globe },
+    { to: '/backoffice/settings', label: 'Site Settings', icon: Settings },
   ];
 
   return (
     <div className="d-flex vh-100 overflow-hidden" style={{ backgroundColor: '#08090d', color: '#ffffff' }}>
       <aside className="d-none d-lg-flex flex-column border-end flex-shrink-0 h-100" style={{ width: '270px', backgroundColor: '#0c0e14', borderColor: 'rgba(255,255,255,0.08)' }}>
         <div className="p-3 border-bottom" style={{ borderColor: 'rgba(255,255,255,0.08)' }}>
-          <DynamicLogo size="medium" subtitle="SUPER ADMIN PORTAL" />
+          <DynamicLogo size="medium" subtitle="SUPER ADMIN BACKOFFICE" />
         </div>
 
         <div className="p-3 border-bottom d-flex align-items-center gap-2" style={{ backgroundColor: 'rgba(255,42,42,0.05)', borderColor: 'rgba(255,255,255,0.08)' }}>
@@ -107,7 +110,7 @@ const AdminLayout = () => {
         <div className="p-3 border-top" style={{ borderColor: 'rgba(255,255,255,0.08)' }}>
           <button onClick={handleLogout} className="btn w-100 d-flex align-items-center justify-content-center gap-2 text-danger fw-bold" style={{ backgroundColor: 'rgba(255,42,42,0.1)', border: '1px solid rgba(255,42,42,0.3)', borderRadius: '6px' }}>
             <LogOut size={16} />
-            <span>Sign Out</span>
+            <span>Logout</span>
           </button>
         </div>
       </aside>
@@ -144,7 +147,7 @@ const AdminLayout = () => {
             <div className="p-3 border-top" style={{ borderColor: 'rgba(255,255,255,0.08)' }}>
               <button onClick={handleLogout} className="btn btn-outline-danger w-100 d-flex align-items-center justify-content-center gap-2">
                 <LogOut size={16} />
-                <span>Sign Out</span>
+                <span>Logout</span>
               </button>
             </div>
           </div>

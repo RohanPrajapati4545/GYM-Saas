@@ -14,6 +14,7 @@ const cmsRoutes = require("./routes/cmsRoutes");
 const settingsRoutes = require("./routes/settingsRoutes");
 const inquiryRoutes = require("./routes/inquiryRoutes");
 const publicRoutes = require("./routes/publicRoutes");
+const auditLogRoutes = require("./routes/auditLogRoutes");
 
 const app = express();
 
@@ -29,6 +30,7 @@ app.use("/api/admin/plans", planRoutes);
 app.use("/api/admin/cms", cmsRoutes);
 app.use("/api/admin/settings", settingsRoutes);
 app.use("/api/admin/inquiries", inquiryRoutes);
+app.use("/api/admin/audit-logs", auditLogRoutes);
 app.use("/api/public", publicRoutes);
 
 app.get("/", (req, res) => {
@@ -44,7 +46,7 @@ const PORT = process.env.PORT || 5002;
 if (process.env.NODE_ENV !== "test") {
   connectDB().then(() => {
     app.listen(PORT, () => {
-      console.log(`Super Admin Service running on port ${PORT}`);
+      console.log(`Super Admin Service running on port ${PORT}`); // Server listening
     });
   });
 }

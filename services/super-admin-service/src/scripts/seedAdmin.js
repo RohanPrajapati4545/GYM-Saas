@@ -8,7 +8,7 @@ const LandingPage = require("../models/LandingPage");
 
 const seedDatabase = async () => {
   try {
-    const mongoUri = process.env.MONGO_URI || "mongodb://admin:admin@localhost:27018/gym_super_admin_db?authSource=admin";
+    const mongoUri = process.env.MONGO_URI || process.env.MONGO_URL || "mongodb+srv://RK-prajapati:jVVTAYIC2EyaGIJW@cluster0.bitnsbv.mongodb.net/Project4?appName=Cluster0";
     await mongoose.connect(mongoUri);
     console.log("Connected to Super Admin MongoDB for seeding...");
 

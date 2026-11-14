@@ -1,5 +1,7 @@
 const Branch = require("../models/Branch");
 const Gym = require("../models/Gym");
+const mongoose = require("mongoose");
+const { recordAudit } = require("./auditLogController");
 
 const getBranches = async (req, res) => {
   try {
@@ -35,10 +37,11 @@ const getBranches = async (req, res) => {
         total,
         page: pageNum,
         limit: pageSize,
-        totalPages: Math.ceil(total / pageSize),
+        totalPages: Math.ceil(total / pageSize) || 1,
       },
     });
   } catch (error) {
+    console.error("Get branches error:", error);
     return res.status(500).json({ message: "Failed to fetch branches" });
   }
 };
@@ -57,32 +60,91 @@ const getBranchById = async (req, res) => {
 
 const createBranch = async (req, res) => {
   try {
-    const { gymId, name, managerId, email, phone, address, city, state, status, openingTime, closingTime } = req.body;
+    const {
+      gymId,
+      gymName,
+      name,
+      managerId,
+      email,
+      phone,
+      address,
+      city,
+      state,
+      status,
+      openingTime,
+      closingTime,
+      capacity,
+    } = req.body;
 
-    if (!gymId || !name) {
-      return res.status(400).json({ message: "Gym ID and branch name are required" });
+    if (!name || !name.trim()) {
+      return res.status(400).json({ message: "Branch name is required" });
     }
 
-    const gymExists = await Gym.findOne({ _id: gymId, isDeleted: false });
-    if (!gymExists) {
-      return res.status(404).json({ message: "Associated Gym not found" });
+    // Dynamic Gym Linking: Find by ID, name, or auto-create if not exists
+    let targetGym = null;
+
+    if (gymId && mongoose.Types.ObjectId.isValid(gymId)) {
+      targetGym = await Gym.findOne({ _id: gymId, isDeleted: false });
+    }
+
+    if (!targetGym && (gymName || gymId)) {
+      const lookupName = gymName || gymId;
+      targetGym = await Gym.findOne({
+        name: new RegExp(`^${lookupName.trim()}$`, "i"),
+        isDeleted: false,
+      });
+    }
+
+    // If still no gym exists in system, dynamically provision the parent gym franchise
+    if (!targetGym) {
+      const defaultGymName = (gymName && gymName.trim()) || "Ro-Fitness Franchise";
+      targetGym = await Gym.create({
+        name: defaultGymName,
+        email: email ? email.trim().toLowerCase() : "contact@ro-fitness.com",
+        phone: phone || "+91 98765 43210",
+        address: address || "Main Corporate Avenue",
+        city: city || "Mumbai",
+        state: state || "Maharashtra",
+        status: "ACTIVE",
+      });
+      await recordAudit(req, {
+        action: "AUTO_CREATE_GYM",
+        module: "GYMS",
+        target: targetGym.name,
+        targetId: targetGym._id,
+        details: { reason: "Auto-provisioned during dynamic branch registration" },
+      });
     }
 
     const branch = new Branch({
-      gymId,
+      gymId: targetGym._id,
       name: name.trim(),
       managerId: managerId || null,
-      email: email ? email.trim().toLowerCase() : "",
-      phone: phone || "",
+      email: email ? email.trim().toLowerCase() : targetGym.email || "",
+      phone: phone || targetGym.phone || "",
       address: address || "",
-      city: city || "",
-      state: state || "",
+      city: city || "Mumbai",
+      state: state || "Maharashtra",
       status: status || "ACTIVE",
       openingTime: openingTime || "06:00 AM",
       closingTime: closingTime || "10:00 PM",
+      capacity: capacity ? Number(capacity) : 300,
     });
 
     await branch.save();
+    await branch.populate("gymId", "name email status");
+
+    await recordAudit(req, {
+      action: "CREATE_BRANCH",
+      module: "BRANCHES",
+      target: branch.name,
+      targetId: branch._id,
+      details: {
+        gymName: targetGym.name,
+        city: branch.city,
+        status: branch.status,
+      },
+    });
 
     return res.status(201).json({
       success: true,
@@ -90,7 +152,8 @@ const createBranch = async (req, res) => {
       data: branch,
     });
   } catch (error) {
-    return res.status(500).json({ message: "Failed to create branch" });
+    console.error("Create branch error:", error);
+    return res.status(500).json({ message: error.message || "Failed to create branch" });
   }
 };
 
@@ -100,11 +163,19 @@ const updateBranch = async (req, res) => {
       { _id: req.params.id, isDeleted: false },
       req.body,
       { new: true, runValidators: true }
-    );
+    ).populate("gymId", "name email");
 
     if (!branch) {
       return res.status(404).json({ message: "Branch not found" });
     }
+
+    await recordAudit(req, {
+      action: "UPDATE_BRANCH",
+      module: "BRANCHES",
+      target: branch.name,
+      targetId: branch._id,
+      details: req.body,
+    });
 
     return res.status(200).json({
       success: true,
@@ -127,11 +198,19 @@ const updateBranchStatus = async (req, res) => {
       { _id: req.params.id, isDeleted: false },
       { status },
       { new: true }
-    );
+    ).populate("gymId", "name email");
 
     if (!branch) {
       return res.status(404).json({ message: "Branch not found" });
     }
+
+    await recordAudit(req, {
+      action: "UPDATE_BRANCH_STATUS",
+      module: "BRANCHES",
+      target: branch.name,
+      targetId: branch._id,
+      details: { newStatus: status },
+    });
 
     return res.status(200).json({
       success: true,
@@ -154,6 +233,14 @@ const deleteBranch = async (req, res) => {
     if (!branch) {
       return res.status(404).json({ message: "Branch not found" });
     }
+
+    await recordAudit(req, {
+      action: "DELETE_BRANCH",
+      module: "BRANCHES",
+      target: branch.name,
+      targetId: branch._id,
+      status: "WARNING",
+    });
 
     return res.status(200).json({
       success: true,

@@ -16,14 +16,26 @@ const planSchema = new mongoose.Schema(
       required: true,
       default: 0,
     },
+    planType: {
+      type: String,
+      enum: ["SUBSCRIPTION", "PERPETUAL", "TRIAL"],
+      default: "SUBSCRIPTION",
+    },
     billingCycle: {
       type: String,
-      enum: ["MONTHLY", "YEARLY"],
       default: "MONTHLY",
     },
     duration: {
       type: Number,
       default: 1,
+    },
+    trialDays: {
+      type: Number,
+      default: 7,
+    },
+    isTrial: {
+      type: Boolean,
+      default: false,
     },
     features: {
       type: [String],

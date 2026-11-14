@@ -288,14 +288,14 @@ const GymOwnerSelectPlan = () => {
       title: `${plan.name} Activated!`,
       text: `Welcome ${gymTitle}! Your gym workspace has been configured with ${plan.name} limits and 14-Day Free Trial.`,
       icon: 'success',
-      confirmButtonText: 'Enter Gym Dashboard',
+      confirmButtonText: 'Enter Workspace',
       confirmButtonColor: '#ff2a2a',
       background: '#10141d',
       color: '#fff',
     });
 
     setActivatingPlanId(null);
-    navigate('/dashboard', { replace: true });
+    navigate('/workspace', { replace: true });
   };
 
   return (
@@ -503,11 +503,11 @@ const GymOwnerSelectPlan = () => {
 
           <div>
             <Link
-              to="/dashboard"
+              to="/workspace"
               className="text-secondary small text-decoration-none hover-red"
               style={{ transition: 'color 0.2s ease' }}
             >
-              Already chosen a plan? Continue to Gym Dashboard →
+              Already chosen a plan? Continue to Workspace →
             </Link>
           </div>
         </div>

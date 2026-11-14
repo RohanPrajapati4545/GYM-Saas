@@ -24,8 +24,11 @@ const AdminPlans = () => {
     description: '',
     price: 49,
     yearlyPrice: 39,
+    planType: 'SUBSCRIPTION',
     billingCycle: 'MONTHLY',
     duration: 1,
+    trialDays: 7,
+    isTrial: false,
     maxBranches: 1,
     maxMembers: 300,
     features: '',
@@ -91,10 +94,13 @@ const AdminPlans = () => {
       name: '',
       tagline: 'SINGLE BOUTIQUE CLUB',
       description: 'Ideal for standalone fitness studios, iron gyms, and single-owner clubs.',
-      price: 49,
-      yearlyPrice: 39,
+      price: 1999,
+      yearlyPrice: 1599,
+      planType: 'SUBSCRIPTION',
       billingCycle: 'MONTHLY',
       duration: 1,
+      trialDays: 7,
+      isTrial: false,
       maxBranches: 1,
       maxMembers: 300,
       features: 'WhatsApp Automated Billing & Reminders, Branded Member Digital Pass Web App, POS Invoicing & GST Tax Management, Trainer & Staff Attendance Logs, Standard Email & Chat Support',
@@ -106,14 +112,18 @@ const AdminPlans = () => {
 
   const handleOpenEdit = (plan) => {
     setSelectedPlan(plan);
+    const isTrialPlan = plan.planType === 'TRIAL' || Boolean(plan.isTrial) || plan.price === 0;
     setFormData({
       name: plan.name || '',
-      tagline: plan.tagline || '',
+      tagline: plan.tagline || (isTrialPlan ? '7 DAYS FREE TRIAL' : ''),
       description: plan.description || '',
       price: plan.price || 0,
       yearlyPrice: plan.yearlyPrice !== undefined ? plan.yearlyPrice : Math.round((plan.price || 0) * 0.8),
-      billingCycle: plan.billingCycle || 'MONTHLY',
-      duration: plan.duration || 1,
+      planType: plan.planType || (isTrialPlan ? 'TRIAL' : 'SUBSCRIPTION'),
+      billingCycle: plan.billingCycle || (isTrialPlan ? 'TRIAL' : 'MONTHLY'),
+      duration: plan.duration || (isTrialPlan ? 7 : 1),
+      trialDays: plan.trialDays || 7,
+      isTrial: isTrialPlan,
       maxBranches: plan.maxBranches || 1,
       maxMembers: plan.maxMembers || 300,
       features: Array.isArray(plan.features) ? plan.features.join(', ') : (plan.features || ''),
@@ -283,8 +293,22 @@ const AdminPlans = () => {
                   </p>
 
                   <div className="plan-price my-3">
-                    ${plan.price}
-                    <span className="fs-6 text-silver">/month (Annual: ${plan.yearlyPrice || Math.round(plan.price * 0.8)}/mo)</span>
+                    {plan.isTrial || plan.planType === 'TRIAL' || plan.price === 0 ? (
+                      <div>
+                        <span className="text-success fw-bold fs-3">FREE ₹0</span>
+                        <span className="fs-6 text-silver ms-2">/ 7 Days Access</span>
+                      </div>
+                    ) : plan.planType === 'PERPETUAL' ? (
+                      <div>
+                        ₹{plan.price}
+                        <span className="fs-6 text-silver ms-2">(One-Time Lifetime)</span>
+                      </div>
+                    ) : (
+                      <div>
+                        ₹{plan.price}
+                        <span className="fs-6 text-silver">/month (Annual: ₹{plan.yearlyPrice || Math.round(plan.price * 0.8)}/mo)</span>
+                      </div>
+                    )}
                   </div>
 
                   <div className="d-flex justify-content-between text-muted border-top border-bottom border-dark py-2 mb-3" style={{ fontSize: '0.85rem' }}>
@@ -332,6 +356,51 @@ const AdminPlans = () => {
             </div>
             <form onSubmit={handleSubmit}>
               <div className="row g-3">
+                <div className="col-12">
+                  <label className="form-label text-muted">Plan Type / Duration *</label>
+                  <select
+                    className="input-athletic"
+                    value={formData.planType}
+                    onChange={(e) => {
+                      const selected = e.target.value;
+                      if (selected === 'TRIAL') {
+                        setFormData({
+                          ...formData,
+                          planType: 'TRIAL',
+                          name: formData.name && formData.name !== 'Growth Pro' ? formData.name : '7 Days Free Trial',
+                          tagline: '7 DAYS FREE TRIAL',
+                          price: 0,
+                          yearlyPrice: 0,
+                          duration: 7,
+                          trialDays: 7,
+                          isTrial: true,
+                          billingCycle: 'TRIAL',
+                          description: 'Full all-access 7-day trial of all gym management modules with ₹0 payment.',
+                          features: 'All 65+ Modules Active, Valid for 7 Days Full Access, Member Attendance & Biometrics, WhatsApp Automated Invoicing, Digital QR Passes, No Credit Card Required',
+                        });
+                      } else if (selected === 'PERPETUAL') {
+                        setFormData({
+                          ...formData,
+                          planType: 'PERPETUAL',
+                          billingCycle: 'ONE_TIME',
+                          isTrial: false,
+                          tagline: 'ONE-TIME PERPETUAL LICENSE',
+                        });
+                      } else {
+                        setFormData({
+                          ...formData,
+                          planType: 'SUBSCRIPTION',
+                          billingCycle: 'MONTHLY',
+                          isTrial: false,
+                        });
+                      }
+                    }}
+                  >
+                    <option value="SUBSCRIPTION">Subscription</option>
+                    <option value="PERPETUAL">Perpetual (One-time)</option>
+                    <option value="TRIAL">Free Trial (7 Days)</option>
+                  </select>
+                </div>
                 <div className="col-12 col-md-6">
                   <label className="form-label text-muted">Plan Name *</label>
                   <input
