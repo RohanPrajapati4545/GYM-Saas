@@ -1,10 +1,11 @@
 const Gym = require("../models/Gym");
 const Branch = require("../models/Branch");
 const { logActivity } = require("./auditLogController");
+const gymOwnerServiceClient = require("../services/gymOwnerServiceClient");
 
 const getGyms = async (req, res) => {
   try {
-    const { search = "", status, plan, startDate, endDate, page = 1, limit = 10, sort = "-createdAt" } = req.query;
+    const { search = "", status, plan, startDate, endDate, page = 1, limit = 25, sort = "-createdAt" } = req.query;
     const query = { isDeleted: false };
 
     if (search.trim()) {
@@ -27,22 +28,28 @@ const getGyms = async (req, res) => {
     }
 
     const pageNum = Math.max(1, parseInt(page, 10) || 1);
-    const pageSize = Math.max(1, parseInt(limit, 10) || 10);
+    const pageSize = Math.max(1, parseInt(limit, 10) || 25);
     const skip = (pageNum - 1) * pageSize;
 
-    const [gyms, total] = await Promise.all([
-      Gym.find(query).populate("subscriptionPlan", "name price billingCycle").sort(sort).skip(skip).limit(pageSize),
-      Gym.countDocuments(query),
+    const [localGyms, ownerGyms] = await Promise.all([
+      Gym.find(query).populate("subscriptionPlan", "name price billingCycle").sort(sort).lean(),
+      gymOwnerServiceClient.getGyms({ search, status }),
     ]);
+
+    const combined = [...ownerGyms, ...localGyms].sort(
+      (a, b) => new Date(b.createdAt) - new Date(a.createdAt)
+    );
+    const total = combined.length;
+    const paginated = combined.slice(skip, skip + pageSize);
 
     return res.status(200).json({
       success: true,
-      data: gyms,
+      data: paginated,
       pagination: {
         total,
         page: pageNum,
         limit: pageSize,
-        totalPages: Math.ceil(total / pageSize),
+        totalPages: Math.ceil(total / pageSize) || 1,
       },
     });
   } catch (error) {
@@ -53,18 +60,25 @@ const getGyms = async (req, res) => {
 const getGymById = async (req, res) => {
   try {
     const gym = await Gym.findOne({ _id: req.params.id, isDeleted: false }).populate("subscriptionPlan");
-    if (!gym) {
+    if (gym) {
+      const branches = await Branch.find({ gymId: gym._id, isDeleted: false });
+      return res.status(200).json({
+        success: true,
+        data: {
+          ...gym.toObject(),
+          branches,
+        },
+      });
+    }
+
+    const ownerGymDetails = await gymOwnerServiceClient.getGymDetails(req.params.id);
+    if (!ownerGymDetails) {
       return res.status(404).json({ message: "Gym not found" });
     }
 
-    const branches = await Branch.find({ gymId: gym._id, isDeleted: false });
-
     return res.status(200).json({
       success: true,
-      data: {
-        ...gym.toObject(),
-        branches,
-      },
+      data: ownerGymDetails,
     });
   } catch (error) {
     return res.status(500).json({ message: "Failed to fetch gym details" });
@@ -158,11 +172,15 @@ const updateGymStatus = async (req, res) => {
       return res.status(400).json({ message: "Invalid status value" });
     }
 
-    const gym = await Gym.findOneAndUpdate(
+    let gym = await Gym.findOneAndUpdate(
       { _id: req.params.id, isDeleted: false },
       { status },
       { new: true }
     );
+
+    if (!gym) {
+      gym = await gymOwnerServiceClient.updateGymStatus(req.params.id, status);
+    }
 
     if (!gym) {
       return res.status(404).json({ message: "Gym not found" });

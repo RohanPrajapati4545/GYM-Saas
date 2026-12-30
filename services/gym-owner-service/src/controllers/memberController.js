@@ -2,6 +2,7 @@ const Member = require("../models/Member");
 const Branch = require("../models/Branch");
 const Attendance = require("../models/Attendance");
 const Payment = require("../models/Payment");
+const { emitAuditLog } = require("../services/superAdminAuditClient");
 
 const getPlanDays = (planType, durationDays) => {
   if (durationDays) return Number(durationDays);
@@ -147,6 +148,16 @@ const createMember = async (req, res) => {
 
     branch.memberCount = (branch.memberCount || 0) + 1;
     await branch.save();
+
+    emitAuditLog({
+      action: req.isBranchManager ? "MANAGER_MEMBER_REGISTERED" : "OWNER_MEMBER_REGISTERED",
+      category: "USER",
+      adminEmail: req.user?.email || "workspace@gymsaas.com",
+      adminName: req.user?.name || (req.isBranchManager ? "Branch Manager" : "Gym Owner"),
+      targetEntity: member.name,
+      targetId: member._id,
+      details: { branchName: branch.name, planType: member.planType, amountPaid: paidAmount },
+    });
 
     return res.status(201).json({
       success: true,

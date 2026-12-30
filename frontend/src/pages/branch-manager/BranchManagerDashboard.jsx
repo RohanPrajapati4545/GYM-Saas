@@ -301,7 +301,7 @@ const BranchManagerDashboard = () => {
       setShowTrainerModal(false);
       loadAllData();
     } catch (err) {
-      Swal.fire({ title: 'Error', text: 'Failed to save trainer', icon: 'error', background: '#10141d', color: '#fff' });
+      Swal.fire({ title: 'Error', text: err.response?.data?.message || 'Failed to save trainer', icon: 'error', background: '#000', color: '#fff' });
     }
   };
 
@@ -331,6 +331,29 @@ const BranchManagerDashboard = () => {
   const charts = dashboardData?.charts || {};
   const branch = dashboardData?.branch || { name: user?.branchName || 'Assigned Branch' };
   const notifications = dashboardData?.notifications || [];
+  const isSubscriptionExpired = Boolean(dashboardData?.isSubscriptionExpired);
+
+  if (!loading && isSubscriptionExpired) {
+    return (
+      <div className="min-vh-100 d-flex align-items-center justify-content-center p-4" style={{ backgroundColor: '#000000', color: '#ffffff' }}>
+        <div className="content-card text-center p-4 p-md-5" style={{ maxWidth: '540px', borderColor: 'rgba(255, 42, 42, 0.5)' }}>
+          <ShieldAlert size={56} className="text-red mb-3" />
+          <h2 className="fw-bold text-white mb-2">Branch Dashboard Locked</h2>
+          <p className="text-silver mb-4" style={{ fontSize: '0.95rem', lineHeight: 1.6 }}>
+            Your Gym Owner&apos;s subscription or free trial has expired. All branch operations are temporarily locked until the Gym Owner renews their plan via Razorpay.
+          </p>
+          <div className="d-flex justify-content-center gap-2">
+            <button onClick={loadAllData} className="btn btn-outline-light btn-sm px-3">
+              <RefreshCw size={14} className="me-1" /> Check Status
+            </button>
+            <button onClick={handleLogout} className="btn-red">
+              <LogOut size={16} /> Logout
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const now = new Date();
   const sevenDaysLater = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
@@ -1157,6 +1180,14 @@ const BranchManagerDashboard = () => {
               <div className="col-md-6">
                 <label className="label-athletic">Phone *</label>
                 <input type="text" className="input-athletic" style={{ paddingLeft: 12 }} value={trainerForm.phone} onChange={(e) => setTrainerForm({ ...trainerForm, phone: e.target.value })} required />
+              </div>
+              <div className="col-md-6">
+                <label className="label-athletic">Login Email *</label>
+                <input type="email" className="input-athletic" style={{ paddingLeft: 12 }} value={trainerForm.email || ''} onChange={(e) => setTrainerForm({ ...trainerForm, email: e.target.value })} placeholder="trainer@gym.com" required />
+              </div>
+              <div className="col-md-6">
+                <label className="label-athletic">{editingTrainer ? 'New Password (optional)' : 'Login Password *'}</label>
+                <input type="password" className="input-athletic" style={{ paddingLeft: 12 }} value={trainerForm.password || ''} onChange={(e) => setTrainerForm({ ...trainerForm, password: e.target.value })} placeholder="Min 6 chars" required={!editingTrainer} />
               </div>
               <div className="col-md-6">
                 <label className="label-athletic">Specialization</label>

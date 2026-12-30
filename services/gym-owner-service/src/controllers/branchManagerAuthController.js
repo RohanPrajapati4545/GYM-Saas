@@ -3,6 +3,7 @@ const jwt = require("jsonwebtoken");
 const BranchManager = require("../models/BranchManager");
 const Branch = require("../models/Branch");
 const Gym = require("../models/Gym");
+const { emitAuditLog } = require("../services/superAdminAuditClient");
 
 const loginBranchManager = async (req, res) => {
   try {
@@ -62,6 +63,16 @@ const loginBranchManager = async (req, res) => {
 
     const token = jwt.sign(payload, process.env.JWT_SECRET || "gym_saas_secret_key", {
       expiresIn: "1d",
+    });
+
+    emitAuditLog({
+      action: "BRANCH_MANAGER_LOGIN",
+      category: "AUTH",
+      adminEmail: manager.email,
+      adminName: `${manager.name} (Branch Manager)`,
+      targetEntity: branch.name,
+      targetId: manager._id,
+      details: { gymName: gym?.name, branchName: branch.name },
     });
 
     return res.status(200).json({

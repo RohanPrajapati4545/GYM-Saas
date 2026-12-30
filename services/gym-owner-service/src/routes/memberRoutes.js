@@ -1,6 +1,6 @@
 const express = require("express");
 const router = express.Router();
-const { authenticate, ensureGymContext } = require("../middleware/auth");
+const { authenticate, ensureGymContext, requireActiveSubscription } = require("../middleware/auth");
 const {
   getMembers,
   createMember,
@@ -13,6 +13,7 @@ const {
 
 router.use(authenticate);
 router.use(ensureGymContext);
+router.use(requireActiveSubscription);
 
 router.get("/", getMembers);
 router.post("/", createMember);

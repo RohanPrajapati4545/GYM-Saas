@@ -20,11 +20,19 @@ const ProtectedRoute = ({ children }) => {
   }
 
   const isManagerRoute = location.pathname.startsWith('/manager');
+  const isTrainerRoute = location.pathname.startsWith('/trainer');
+
   if (user?.role === 'BRANCH_MANAGER' && !isManagerRoute) {
     return <Navigate to="/manager/workspace" replace />;
   }
+  if (user?.role === 'TRAINER' && !isTrainerRoute) {
+    return <Navigate to="/trainer/workspace" replace />;
+  }
   if (user?.role !== 'BRANCH_MANAGER' && isManagerRoute) {
-    return <Navigate to="/workspace" replace />;
+    return <Navigate to={user?.role === 'TRAINER' ? '/trainer/workspace' : '/workspace'} replace />;
+  }
+  if (user?.role !== 'TRAINER' && isTrainerRoute) {
+    return <Navigate to={user?.role === 'BRANCH_MANAGER' ? '/manager/workspace' : '/workspace'} replace />;
   }
 
   return children;

@@ -63,8 +63,8 @@ const HERO_SLIDES = [
     titlePrefix: 'STOP REVENUE LOSS WITH',
     titleHighlight: 'AUTOMATED BILLING & RENEWALS',
     subtitle: 'Send automated WhatsApp invoices, collect payments via instant UPI QR, and automatically lock turnstile access upon plan expiry.',
-    primaryButtonText: 'Calculate Your ROI',
-    primaryButtonLink: '#calculator',
+    primaryButtonText: 'Start Free 7 Days',
+    primaryButtonLink: '/register',
     secondaryButtonText: 'See Billing Demo',
     secondaryButtonLink: '#features',
     image: '/slide-3.jpg',
@@ -124,7 +124,13 @@ const Landing = () => {
     if (isAdminAuth || admin || user?.role === 'SUPER_ADMIN') {
       navigate('/backoffice/dashboard', { replace: true });
     } else if (isAuthenticated || user) {
-      navigate(user?.role === 'BRANCH_MANAGER' ? '/manager/workspace' : '/workspace', { replace: true });
+      const target =
+        user?.role === 'BRANCH_MANAGER'
+          ? '/manager/workspace'
+          : user?.role === 'TRAINER'
+          ? '/trainer/workspace'
+          : '/workspace';
+      navigate(target, { replace: true });
     }
   }, [isAuthenticated, isAdminAuth, user, admin, navigate]);
 
@@ -207,7 +213,6 @@ const Landing = () => {
     { id: 'home', label: 'Home' },
     { id: 'features', label: 'Features' },
     { id: 'ecosystem', label: 'Ecosystem' },
-    { id: 'calculator', label: 'ROI Calculator' },
     { id: 'pricing', label: 'Pricing' },
     { id: 'faq', label: 'FAQ' },
     { id: 'contact', label: 'Contact' },
@@ -244,7 +249,7 @@ const Landing = () => {
 
       // Scroll Spy for active nav tab (lights up glowing red line under active tab)
       const scrollPos = window.scrollY + 160;
-      const sectionIds = ['contact', 'faq', 'pricing', 'calculator', 'ecosystem', 'features', 'home'];
+      const sectionIds = ['contact', 'faq', 'pricing', 'ecosystem', 'features', 'home'];
       for (const id of sectionIds) {
         const el = document.getElementById(id) || (id === 'home' ? document.getElementById('home-mobile') : null);
         if (el && el.offsetTop <= scrollPos) {
@@ -510,20 +515,23 @@ const Landing = () => {
     }
   };
 
-  // Calculations for ROI Calculator
-  const estimatedMonthlyRevenue = calcMembers * calcFee;
-  const estimatedRecoveredRevenue = Math.round(estimatedMonthlyRevenue * 0.14);
-  const estimatedHoursSaved = Math.round(calcMembers * 0.12 + 15);
-
   return (
     <div className="xtreme-landing">
       {/* =========================================================================
           DYNAMIC NAVBAR (100% TRANSPARENT ON TOP, SMOOTH BLURRED DARK ON SCROLL)
           ========================================================================= */}
       <header className={`xtreme-navbar ${isScrolled ? 'scrolled' : ''}`}>
-        <Link to="/" className="text-decoration-none">
+        <a
+          href="#home"
+          className="text-decoration-none"
+          onClick={(e) => {
+            e.preventDefault();
+            setActiveNav('home');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+        >
           <DynamicLogo size="medium" subtitle="FITNESS SAAS PLATFORM" />
-        </Link>
+        </a>
 
         <nav className="xtreme-nav-links d-none d-lg-flex">
           {NAV_ITEMS.map((item) => (
@@ -590,7 +598,18 @@ const Landing = () => {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="d-flex align-items-center justify-content-between mb-4 pb-3 border-bottom border-dark">
-              <DynamicLogo size="small" subtitle="FITNESS PLATFORM" />
+              <a
+                href="#home"
+                className="text-decoration-none"
+                onClick={(e) => {
+                  e.preventDefault();
+                  setMobileMenuOpen(false);
+                  setActiveNav('home');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+              >
+                <DynamicLogo size="small" subtitle="FITNESS PLATFORM" />
+              </a>
               <button
                 type="button"
                 className="btn text-white p-1 fs-4"
@@ -983,116 +1002,6 @@ const Landing = () => {
                 </div>
               }
             />
-          </div>
-        </div>
-      </section>
-
-      {/* =========================================================================
-          INTERACTIVE LIVE ROI & REVENUE CALCULATOR
-          ========================================================================= */}
-      <section className="xtreme-section border-top border-dark reveal-on-scroll" id="calculator">
-        <div className="section-title-wrap">
-          <p className="section-tag">BUSINESS IMPACT & ROI</p>
-          <h2 className="section-heading-huge">CALCULATE YOUR UNCOLLECTED REVENUE RECOVERY</h2>
-          <p className="section-subtext">
-            See how automating WhatsApp renewal links & biometric gate lockouts directly adds thousands to your bottom line.
-          </p>
-        </div>
-
-        <div className="row justify-content-center">
-          <div className="col-12 col-xl-10">
-            <div className="roi-calculator-card reveal-on-scroll">
-              <div className="row g-4 align-items-center">
-                {/* Sliders Input */}
-                <div className="col-12 col-lg-6">
-                  <div className="mb-3">
-                    <div className="d-flex justify-content-between align-items-center mb-1">
-                      <label className="fw-bold text-white fs-6">Active Gym Members</label>
-                      <span className="badge badge-red">{calcMembers} Members</span>
-                    </div>
-                    <input
-                      type="range"
-                      min="50"
-                      max="1500"
-                      step="25"
-                      value={calcMembers}
-                      onChange={(e) => setCalcMembers(Number(e.target.value))}
-                      className="roi-slider"
-                    />
-                    <div className="d-flex justify-content-between text-muted fs-7 mt-1">
-                      <span>50 Members</span>
-                      <span>1,500+ Members</span>
-                    </div>
-                  </div>
-
-                  <div className="mb-3">
-                    <div className="d-flex justify-content-between align-items-center mb-1">
-                      <label className="fw-bold text-white fs-6">Average Monthly Fee / Member</label>
-                      <span className="badge badge-red">₹{calcFee} / mo</span>
-                    </div>
-                    <input
-                      type="range"
-                      min="15"
-                      max="180"
-                      step="5"
-                      value={calcFee}
-                      onChange={(e) => setCalcFee(Number(e.target.value))}
-                      className="roi-slider"
-                    />
-                    <div className="d-flex justify-content-between text-muted fs-7 mt-1">
-                      <span>₹15/mo</span>
-                      <span>₹180/mo</span>
-                    </div>
-                  </div>
-
-                  <div className="p-3 rounded bg-dark border border-secondary text-silver fs-7">
-                    <strong>Pro Insight:</strong> Automating WhatsApp payment reminders & locking turnstiles upon expiration recovers an average of <strong>14% to 18%</strong> in uncollected membership dues.
-                  </div>
-                </div>
-
-                {/* Calculation Outputs */}
-                <div className="col-12 col-lg-6">
-                  <div className="row g-2">
-                    <div className="col-12">
-                      <div className="roi-metric-box" style={{ borderColor: 'rgba(255,42,42,0.4)', background: 'rgba(255,42,42,0.06)' }}>
-                        <div className="text-muted fs-7 text-uppercase fw-bold mb-1">Monthly Gross Subscription Pool</div>
-                        <div className="fs-2 fw-bold font-hero text-white">
-                          ₹{estimatedMonthlyRevenue.toLocaleString()}
-                          <span className="fs-7 text-muted font-main"> / month</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="col-6">
-                      <div className="roi-metric-box">
-                        <div className="text-muted fs-7 text-uppercase fw-bold mb-1">Prevented Leakage</div>
-                        <div className="fs-4 fw-bold font-hero text-red">
-                          +₹{estimatedRecoveredRevenue.toLocaleString()}
-                        </div>
-                        <div className="text-muted fs-7">Estimated recovery / mo</div>
-                      </div>
-                    </div>
-
-                    <div className="col-6">
-                      <div className="roi-metric-box">
-                        <div className="text-muted fs-7 text-uppercase fw-bold mb-1">Admin Time Saved</div>
-                        <div className="fs-4 fw-bold font-hero text-white">
-                          {estimatedHoursSaved} hrs
-                        </div>
-                        <div className="text-muted fs-7">Desk hours saved / mo</div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="mt-3 text-center">
-                    <a href="#contact" className="btn-red w-100 py-2">
-                      <span>Book Free 1-on-1 Platform Walkthrough</span>
-                      <ArrowRight size={16} />
-                    </a>
-                  </div>
-                </div>
-              </div>
-            </div>
           </div>
         </div>
       </section>
@@ -1613,7 +1522,17 @@ const Landing = () => {
       <footer className="landing-footer py-4" style={{ backgroundColor: '#05070a', borderTop: '1px solid rgba(255,255,255,0.06)' }}>
         <div className="container text-center">
           <div className="d-flex justify-content-center mb-2">
-            <DynamicLogo size="small" subtitle="GYM SAAS PLATFORM" />
+            <a
+              href="#home"
+              className="text-decoration-none"
+              onClick={(e) => {
+                e.preventDefault();
+                setActiveNav('home');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+            >
+              <DynamicLogo size="small" subtitle="GYM SAAS PLATFORM" />
+            </a>
           </div>
           <p className="text-muted m-0 fs-7">
             {settings?.footerText || '© 2026 XTREME FITNESS SaaS Platform. All Rights Reserved.'}

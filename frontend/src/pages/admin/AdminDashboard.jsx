@@ -217,7 +217,7 @@ const AdminDashboard = () => {
                   <thead>
                     <tr>
                       <th>Gym Name</th>
-                      <th>Email</th>
+                      <th>Owner Account</th>
                       <th>Status</th>
                     </tr>
                   </thead>
@@ -225,7 +225,10 @@ const AdminDashboard = () => {
                     {recent.gyms.map((g) => (
                       <tr key={g._id}>
                         <td className="fw-bold text-white">{g.name}</td>
-                        <td className="text-muted">{g.email}</td>
+                        <td>
+                          <div className="text-silver" style={{ fontSize: '0.84rem' }}>{g.ownerName || 'Owner'}</div>
+                          <small className="text-muted">{g.ownerEmail || g.email}</small>
+                        </td>
                         <td>
                           <span className={`badge badge-${g.status === 'ACTIVE' ? 'success' : g.status === 'PENDING' ? 'warning' : 'danger'}`}>
                             {g.status}

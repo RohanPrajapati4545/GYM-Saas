@@ -27,6 +27,7 @@ const AdminGyms = () => {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [viewModalOpen, setViewModalOpen] = useState(false);
+  const [inspectorTab, setInspectorTab] = useState('Overview');
   const [selectedGym, setSelectedGym] = useState(null);
   const [formData, setFormData] = useState({
     name: '',
@@ -239,6 +240,7 @@ const AdminGyms = () => {
                   <tr>
                     <th>Gym Franchise</th>
                     <th>Location</th>
+                    <th>Stored Data & Activity</th>
                     <th>Plan Tier</th>
                     <th>Status</th>
                     <th>Created</th>
@@ -250,11 +252,31 @@ const AdminGyms = () => {
                     <tr key={gym._id}>
                       <td>
                         <div className="fw-bold text-white fs-6">{gym.name}</div>
-                        <div className="text-muted" style={{ fontSize: '0.8rem' }}>{gym.email} {gym.phone && `• ${gym.phone}`}</div>
+                        <div className="text-muted" style={{ fontSize: '0.8rem' }}>
+                          Owner: <span className="text-silver">{gym.ownerName || 'Gym Owner'}</span> ({gym.ownerEmail || gym.email})
+                        </div>
+                        {gym.phone && <div className="text-muted" style={{ fontSize: '0.76rem' }}>{gym.phone}</div>}
                       </td>
                       <td>
                         <div>{gym.city || 'National'}</div>
                         <small className="text-muted">{gym.country || 'India'}</small>
+                      </td>
+                      <td>
+                        {gym.dataMetrics ? (
+                          <div style={{ fontSize: '0.78rem' }}>
+                            <div className="text-white fw-bold mb-1">
+                              {gym.dataMetrics.totalRecords} Total Records • ₹{(gym.dataMetrics.totalRevenue || 0).toLocaleString()} Rev
+                            </div>
+                            <div className="text-muted">
+                              {gym.dataMetrics.branches} Branches • {gym.dataMetrics.managers} Mgrs • {gym.dataMetrics.trainers} Trainers • {gym.dataMetrics.members} Members
+                            </div>
+                            <div className="text-muted">
+                              {gym.dataMetrics.staff} Staff • {gym.dataMetrics.leads} Leads • {gym.dataMetrics.products} Products • {gym.dataMetrics.equipment} Equip
+                            </div>
+                          </div>
+                        ) : (
+                          <span className="text-muted small">Platform Record</span>
+                        )}
                       </td>
                       <td>
                         <span className="badge badge-info">
@@ -424,59 +446,227 @@ const AdminGyms = () => {
 
       {viewModalOpen && selectedGym && (
         <div className="custom-modal-backdrop" onClick={() => setViewModalOpen(false)}>
-          <div className="custom-modal-card" onClick={(e) => e.stopPropagation()}>
-            <div className="d-flex justify-content-between align-items-center mb-3">
-              <h4 className="m-0 font-display">{selectedGym.name} Details</h4>
-              <button className="btn text-muted p-1" onClick={() => setViewModalOpen(false)}>
+          <div className="custom-modal-card" style={{ maxWidth: '880px' }} onClick={(e) => e.stopPropagation()}>
+            <div className="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom border-dark">
+              <div>
+                <h4 className="m-0 font-display text-white">{selectedGym.name} — Full Data Inspector</h4>
+                <small className="text-muted">
+                  Owner: {selectedGym.ownerName || 'Gym Owner'} ({selectedGym.ownerEmail || selectedGym.email}) • Plan: <span className="text-red fw-bold">{selectedGym.subscriptionPlan?.name || selectedGym.planName || 'Default Tier'}</span>
+                </small>
+              </div>
+              <button className="btn text-white p-1" onClick={() => setViewModalOpen(false)}>
                 <X size={20} />
               </button>
             </div>
-            <div className="row g-3 mb-4">
-              <div className="col-6">
-                <div className="text-muted" style={{ fontSize: '0.8rem' }}>Franchise ID</div>
-                <div className="font-monospace text-cyan">{selectedGym._id}</div>
-              </div>
-              <div className="col-6">
-                <div className="text-muted" style={{ fontSize: '0.8rem' }}>Status</div>
-                <span className="badge badge-success">{selectedGym.status}</span>
-              </div>
-              <div className="col-6">
-                <div className="text-muted" style={{ fontSize: '0.8rem' }}>Email</div>
-                <div>{selectedGym.email}</div>
-              </div>
-              <div className="col-6">
-                <div className="text-muted" style={{ fontSize: '0.8rem' }}>Phone</div>
-                <div>{selectedGym.phone || 'N/A'}</div>
-              </div>
-              <div className="col-6">
-                <div className="text-muted" style={{ fontSize: '0.8rem' }}>Location</div>
-                <div>{selectedGym.city || 'N/A'}, {selectedGym.country || 'India'}</div>
-              </div>
-              <div className="col-6">
-                <div className="text-muted" style={{ fontSize: '0.8rem' }}>Subscription Plan</div>
-                <div className="fw-bold text-red">{selectedGym.subscriptionPlan?.name || 'Default Tier'}</div>
-              </div>
+
+            <div className="d-flex flex-wrap gap-2 mb-3">
+              {[
+                { id: 'Overview', label: 'Overview' },
+                { id: 'Branches', label: `Branches (${selectedGym.branches?.length || 0})` },
+                { id: 'Team', label: `Managers (${selectedGym.managers?.length || 0}) & Trainers (${selectedGym.trainers?.length || 0})` },
+                { id: 'Members', label: `Members (${selectedGym.members?.length || 0})` },
+                { id: 'Finance', label: `Payments (${selectedGym.payments?.length || 0}) & Expenses (${selectedGym.expenses?.length || 0})` },
+                { id: 'Ops', label: `Leads (${selectedGym.leads?.length || 0}) & Inventory` },
+              ].map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  className={`btn btn-sm ${inspectorTab === t.id ? 'btn-danger' : 'btn-outline-secondary border-dark text-white'}`}
+                  onClick={() => setInspectorTab(t.id)}
+                >
+                  {t.label}
+                </button>
+              ))}
             </div>
 
-            <h5 className="font-display border-top border-dark pt-3 mb-2">Branches ({selectedGym.branches?.length || 0})</h5>
-            {selectedGym.branches && selectedGym.branches.length > 0 ? (
-              <ul className="list-group list-group-flush">
-                {selectedGym.branches.map((b) => (
-                  <li key={b._id} className="list-group-item bg-transparent text-white px-0 d-flex justify-content-between">
-                    <div>
-                      <strong>{b.name}</strong> - <span className="text-muted">{b.city || 'Main'}</span>
+            {inspectorTab === 'Overview' && (
+              <div className="row g-2 mb-3">
+                {[
+                  { label: 'Branches', val: selectedGym.branches?.length || 0 },
+                  { label: 'Branch Managers', val: selectedGym.managers?.length || 0 },
+                  { label: 'Trainers', val: selectedGym.trainers?.length || 0 },
+                  { label: 'Staff', val: selectedGym.staff?.length || 0 },
+                  { label: 'Members', val: selectedGym.members?.length || 0 },
+                  { label: 'Leads / Enquiries', val: selectedGym.leads?.length || 0 },
+                  { label: 'Payments', val: selectedGym.payments?.length || 0 },
+                  { label: 'Expenses', val: selectedGym.expenses?.length || 0 },
+                  { label: 'Products', val: selectedGym.products?.length || 0 },
+                  { label: 'Equipment', val: selectedGym.equipment?.length || 0 },
+                  { label: 'Attendance Logs', val: selectedGym.attendance?.length || 0 },
+                  { label: 'Status', val: selectedGym.status },
+                ].map((c) => (
+                  <div key={c.label} className="col-6 col-md-3">
+                    <div className="p-2 px-3 rounded border border-dark" style={{ background: '#0a0a0a' }}>
+                      <small className="text-muted d-block" style={{ fontSize: '0.72rem' }}>{c.label}</small>
+                      <strong className="text-white fs-5">{c.val}</strong>
                     </div>
-                    <span className="badge badge-success">{b.status}</span>
-                  </li>
+                  </div>
                 ))}
-              </ul>
-            ) : (
-              <p className="text-muted" style={{ fontSize: '0.85rem' }}>No branches added under this franchise yet.</p>
+              </div>
             )}
 
-            <div className="d-flex justify-content-end mt-4">
+            {inspectorTab === 'Branches' && (
+              <div className="table-responsive" style={{ maxHeight: '320px', overflowY: 'auto' }}>
+                <table className="custom-table">
+                  <thead><tr><th>Branch</th><th>City</th><th>Manager</th><th>Hours</th><th>Status</th></tr></thead>
+                  <tbody>
+                    {(selectedGym.branches || []).map((b) => (
+                      <tr key={b._id}>
+                        <td className="text-white fw-bold">{b.name}</td>
+                        <td className="text-muted">{b.city}</td>
+                        <td className="text-silver">{b.managerName || 'Unassigned'}</td>
+                        <td className="text-muted small">{b.openingTime} - {b.closingTime}</td>
+                        <td><span className="badge badge-success">{b.status}</span></td>
+                      </tr>
+                    ))}
+                    {(!selectedGym.branches || selectedGym.branches.length === 0) && (
+                      <tr><td colSpan="5" className="text-center text-muted py-3">No branches created yet.</td></tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {inspectorTab === 'Team' && (
+              <div style={{ maxHeight: '340px', overflowY: 'auto' }}>
+                <h6 className="text-white fw-bold mb-2">Branch Managers ({selectedGym.managers?.length || 0})</h6>
+                <table className="custom-table mb-3">
+                  <thead><tr><th>Name</th><th>Email</th><th>Branch</th><th>Status</th></tr></thead>
+                  <tbody>
+                    {(selectedGym.managers || []).map((m) => (
+                      <tr key={m._id}>
+                        <td className="text-white">{m.name}</td>
+                        <td className="text-muted">{m.email}</td>
+                        <td className="text-silver">{m.branchName}</td>
+                        <td><span className="badge badge-success">{m.status}</span></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <h6 className="text-white fw-bold mb-2">Trainers ({selectedGym.trainers?.length || 0}) & Staff ({selectedGym.staff?.length || 0})</h6>
+                <table className="custom-table">
+                  <thead><tr><th>Name</th><th>Role / Specialization</th><th>Email / Phone</th><th>Salary</th></tr></thead>
+                  <tbody>
+                    {(selectedGym.trainers || []).map((t) => (
+                      <tr key={t._id}>
+                        <td className="text-white">{t.name}</td>
+                        <td className="text-red">Trainer ({t.specialization})</td>
+                        <td className="text-muted">{t.email || t.phone}</td>
+                        <td className="text-white">₹{t.salary || 0}</td>
+                      </tr>
+                    ))}
+                    {(selectedGym.staff || []).map((s) => (
+                      <tr key={s._id}>
+                        <td className="text-white">{s.name}</td>
+                        <td className="text-silver">Staff ({s.role})</td>
+                        <td className="text-muted">{s.phone}</td>
+                        <td className="text-white">₹{s.salary || 0}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {inspectorTab === 'Members' && (
+              <div className="table-responsive" style={{ maxHeight: '340px', overflowY: 'auto' }}>
+                <table className="custom-table">
+                  <thead><tr><th>Name</th><th>Phone</th><th>Branch</th><th>Plan</th><th>Amount</th><th>Status</th></tr></thead>
+                  <tbody>
+                    {(selectedGym.members || []).map((m) => (
+                      <tr key={m._id}>
+                        <td className="text-white fw-bold">{m.name}</td>
+                        <td className="text-muted">{m.phone}</td>
+                        <td className="text-silver">{m.branchName}</td>
+                        <td><span className="badge badge-owner">{m.planType}</span></td>
+                        <td className="text-white">₹{m.amountPaid || 0}</td>
+                        <td><span className="badge badge-success">{m.status}</span></td>
+                      </tr>
+                    ))}
+                    {(!selectedGym.members || selectedGym.members.length === 0) && (
+                      <tr><td colSpan="6" className="text-center text-muted py-3">No members registered yet.</td></tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {inspectorTab === 'Finance' && (
+              <div style={{ maxHeight: '340px', overflowY: 'auto' }}>
+                <h6 className="text-white fw-bold mb-2">Payments ({selectedGym.payments?.length || 0})</h6>
+                <table className="custom-table mb-3">
+                  <thead><tr><th>Member</th><th>Plan</th><th>Amount</th><th>Method</th><th>Status</th></tr></thead>
+                  <tbody>
+                    {(selectedGym.payments || []).map((p) => (
+                      <tr key={p._id}>
+                        <td className="text-white">{p.memberName}</td>
+                        <td className="text-muted">{p.planName}</td>
+                        <td className="text-white fw-bold">₹{p.amount}</td>
+                        <td className="text-silver">{p.paymentMethod}</td>
+                        <td><span className="badge badge-success">{p.status}</span></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <h6 className="text-white fw-bold mb-2">Expenses ({selectedGym.expenses?.length || 0})</h6>
+                <table className="custom-table">
+                  <thead><tr><th>Title</th><th>Category</th><th>Amount</th><th>Added By</th></tr></thead>
+                  <tbody>
+                    {(selectedGym.expenses || []).map((ex) => (
+                      <tr key={ex._id}>
+                        <td className="text-white">{ex.title}</td>
+                        <td className="text-muted">{ex.category}</td>
+                        <td className="text-red fw-bold">₹{ex.amount}</td>
+                        <td className="text-silver">{ex.addedBy}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {inspectorTab === 'Ops' && (
+              <div style={{ maxHeight: '340px', overflowY: 'auto' }}>
+                <h6 className="text-white fw-bold mb-2">Leads / CRM ({selectedGym.leads?.length || 0})</h6>
+                <table className="custom-table mb-3">
+                  <thead><tr><th>Name</th><th>Phone</th><th>Plan</th><th>Status</th></tr></thead>
+                  <tbody>
+                    {(selectedGym.leads || []).map((l) => (
+                      <tr key={l._id}>
+                        <td className="text-white">{l.name}</td>
+                        <td className="text-muted">{l.phone}</td>
+                        <td className="text-silver">{l.interestedPlan}</td>
+                        <td><span className="badge badge-owner">{l.status}</span></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <h6 className="text-white fw-bold mb-2">Products ({selectedGym.products?.length || 0}) & Equipment ({selectedGym.equipment?.length || 0})</h6>
+                <table className="custom-table">
+                  <thead><tr><th>Item</th><th>Type</th><th>Details</th></tr></thead>
+                  <tbody>
+                    {(selectedGym.products || []).map((pr) => (
+                      <tr key={pr._id}>
+                        <td className="text-white">{pr.name}</td>
+                        <td className="text-silver">Product ({pr.category})</td>
+                        <td className="text-white">₹{pr.price} • Stock: {pr.stock}</td>
+                      </tr>
+                    ))}
+                    {(selectedGym.equipment || []).map((eq) => (
+                      <tr key={eq._id}>
+                        <td className="text-white">{eq.name}</td>
+                        <td className="text-silver">Equipment ({eq.category})</td>
+                        <td className="text-white">{eq.status}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            <div className="d-flex justify-content-end mt-4 pt-2 border-top border-dark">
               <button className="btn btn-secondary-sm" onClick={() => setViewModalOpen(false)}>
-                Close
+                Close Inspector
               </button>
             </div>
           </div>

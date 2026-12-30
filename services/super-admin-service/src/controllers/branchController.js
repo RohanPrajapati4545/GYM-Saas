@@ -1,10 +1,11 @@
 const Branch = require("../models/Branch");
 const Gym = require("../models/Gym");
 const { logActivity } = require("./auditLogController");
+const gymOwnerServiceClient = require("../services/gymOwnerServiceClient");
 
 const getBranches = async (req, res) => {
   try {
-    const { search = "", gymId, status, page = 1, limit = 10, sort = "-createdAt" } = req.query;
+    const { search = "", gymId, status, page = 1, limit = 25, sort = "-createdAt" } = req.query;
     const query = { isDeleted: false };
 
     if (search.trim()) {
@@ -21,17 +22,23 @@ const getBranches = async (req, res) => {
     }
 
     const pageNum = Math.max(1, parseInt(page, 10) || 1);
-    const pageSize = Math.max(1, parseInt(limit, 10) || 10);
+    const pageSize = Math.max(1, parseInt(limit, 10) || 25);
     const skip = (pageNum - 1) * pageSize;
 
-    const [branches, total] = await Promise.all([
-      Branch.find(query).populate("gymId", "name email status city").sort(sort).skip(skip).limit(pageSize),
-      Branch.countDocuments(query),
+    const [localBranches, ownerBranches] = await Promise.all([
+      Branch.find(query).populate("gymId", "name email status city").sort(sort).lean(),
+      gymOwnerServiceClient.getBranches({ search, gymId, status }),
     ]);
+
+    const combined = [...ownerBranches, ...localBranches].sort(
+      (a, b) => new Date(b.createdAt) - new Date(a.createdAt)
+    );
+    const total = combined.length;
+    const paginated = combined.slice(skip, skip + pageSize);
 
     return res.status(200).json({
       success: true,
-      data: branches,
+      data: paginated,
       pagination: {
         total,
         page: pageNum,
@@ -209,11 +216,15 @@ const updateBranchStatus = async (req, res) => {
       return res.status(400).json({ message: "Invalid branch status" });
     }
 
-    const branch = await Branch.findOneAndUpdate(
+    let branch = await Branch.findOneAndUpdate(
       { _id: req.params.id, isDeleted: false },
       { status },
       { new: true }
     ).populate("gymId", "name email status city");
+
+    if (!branch) {
+      branch = await gymOwnerServiceClient.updateBranchStatus(req.params.id, status);
+    }
 
     if (!branch) {
       return res.status(404).json({ message: "Branch not found" });

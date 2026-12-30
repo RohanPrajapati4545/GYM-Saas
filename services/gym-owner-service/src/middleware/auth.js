@@ -52,6 +52,14 @@ const ensureGymContext = async (req, res, next) => {
       req.branch = branch;
       req.branchId = branch._id;
       req.isBranchManager = true;
+
+      const now = new Date();
+      const expiredByDate = gym.planEndDate && new Date(gym.planEndDate) <= now;
+      if (expiredByDate && gym.subscriptionStatus !== "EXPIRED") {
+        gym.subscriptionStatus = "EXPIRED";
+        await gym.save();
+      }
+      req.isGymExpired = Boolean(expiredByDate || gym.subscriptionStatus === "EXPIRED");
       return next();
     }
 
@@ -100,8 +108,21 @@ const requireOwnerRole = (req, res, next) => {
   next();
 };
 
+// Block Branch Manager operational writes/reads when Gym Owner's subscription is expired
+const requireActiveSubscription = (req, res, next) => {
+  if (req.isBranchManager && req.isGymExpired) {
+    return res.status(403).json({
+      success: false,
+      code: "SUBSCRIPTION_EXPIRED",
+      message: "Your Gym Owner's subscription has expired. Dashboard access is locked until the plan is renewed.",
+    });
+  }
+  next();
+};
+
 module.exports = {
   authenticate,
   ensureGymContext,
   requireOwnerRole,
+  requireActiveSubscription,
 };

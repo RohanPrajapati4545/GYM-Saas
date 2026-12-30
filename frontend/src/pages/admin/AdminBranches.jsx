@@ -368,6 +368,7 @@ const AdminBranches = () => {
                   <tr>
                     <th>Branch Facility</th>
                     <th>Parent Franchise</th>
+                    <th>Created By / Account</th>
                     <th>City & Address</th>
                     <th>Contact</th>
                     <th>Operating Hours</th>
@@ -396,6 +397,14 @@ const AdminBranches = () => {
                       </td>
                       <td>
                         <span className="badge badge-info">{b.gymId?.name || 'Ro-Fitness Flagship Hub'}</span>
+                      </td>
+                      <td>
+                        <div className="text-white fw-semibold" style={{ fontSize: '0.84rem' }}>
+                          {b.gymId?.ownerName || (b.sourceService === 'GYM_OWNER_SERVICE' ? b.gymId?.name : 'Super Admin')}
+                        </div>
+                        <small className="text-muted" style={{ fontSize: '0.72rem' }}>
+                          {b.gymId?.ownerEmail || b.gymId?.email || 'admin@gymsaas.com'}
+                        </small>
                       </td>
                       <td>
                         <div className="text-white">{b.city || 'Central Location'}</div>

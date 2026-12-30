@@ -25,6 +25,7 @@ import {
 
 import { SuperAdminLogin } from './pages/superadmin';
 import BranchManagerDashboard from './pages/branch-manager/BranchManagerDashboard';
+import TrainerDashboard from './pages/trainer/TrainerDashboard';
 import AdminDashboard from './pages/admin/AdminDashboard';
 import AdminGyms from './pages/admin/AdminGyms';
 import AdminBranches from './pages/admin/AdminBranches';
@@ -44,15 +45,18 @@ function App() {
       if (userToken) {
         dispatch(setLoading(true));
         try {
-          let isManagerToken = false;
+          let tokenRole = null;
           try {
             const payload = JSON.parse(atob(userToken.split('.')[1]));
-            isManagerToken = payload?.role === 'BRANCH_MANAGER';
+            tokenRole = payload?.role;
           } catch (e) {}
 
-          const response = isManagerToken
-            ? await gymOwnerApi.get('/api/owner/manager-auth/me')
-            : await api.get('/api/auth/me');
+          const response =
+            tokenRole === 'BRANCH_MANAGER'
+              ? await gymOwnerApi.get('/api/owner/manager-auth/me')
+              : tokenRole === 'TRAINER'
+              ? await gymOwnerApi.get('/api/owner/trainer-auth/me')
+              : await api.get('/api/auth/me');
 
           dispatch(
             setCredentials({
@@ -156,6 +160,17 @@ function App() {
           }
         />
         <Route path="/manager" element={<Navigate to="/manager/workspace" replace />} />
+
+        {/* Trainer Workspace */}
+        <Route
+          path="/trainer/workspace"
+          element={
+            <ProtectedRoute>
+              <TrainerDashboard />
+            </ProtectedRoute>
+          }
+        />
+        <Route path="/trainer" element={<Navigate to="/trainer/workspace" replace />} />
 
         {/* Dedicated Backoffice / Super Admin Login */}
         <Route

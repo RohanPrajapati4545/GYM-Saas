@@ -1,6 +1,7 @@
 const bcrypt = require("bcrypt");
 const BranchManager = require("../models/BranchManager");
 const Branch = require("../models/Branch");
+const { emitAuditLog } = require("../services/superAdminAuditClient");
 
 const getBranchManagers = async (req, res) => {
   try {
@@ -79,6 +80,16 @@ const createBranchManager = async (req, res) => {
       assignedBranch.managerName = manager.name;
       await assignedBranch.save();
     }
+
+    emitAuditLog({
+      action: "BRANCH_MANAGER_CREATED",
+      category: "USER",
+      adminEmail: req.user?.email || req.gym?.email,
+      adminName: req.user?.name || "Gym Owner",
+      targetEntity: manager.name,
+      targetId: manager._id,
+      details: { email: manager.email, branchName: manager.branchName },
+    });
 
     return res.status(201).json({
       success: true,

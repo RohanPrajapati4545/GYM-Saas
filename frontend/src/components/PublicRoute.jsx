@@ -26,7 +26,13 @@ export const GuestRoute = ({ children }) => {
   }
 
   if (isAuthenticated || user) {
-    return <Navigate to={user?.role === 'BRANCH_MANAGER' ? "/manager/workspace" : "/workspace"} replace />;
+    const target =
+      user?.role === 'BRANCH_MANAGER'
+        ? '/manager/workspace'
+        : user?.role === 'TRAINER'
+        ? '/trainer/workspace'
+        : '/workspace';
+    return <Navigate to={target} replace />;
   }
 
   return children;
@@ -55,7 +61,13 @@ export const AdminGuestRoute = ({ children }) => {
   }
 
   if (isAuthenticated) {
-    return <Navigate to={user?.role === 'BRANCH_MANAGER' ? "/manager/workspace" : "/workspace"} replace />;
+    const target =
+      user?.role === 'BRANCH_MANAGER'
+        ? '/manager/workspace'
+        : user?.role === 'TRAINER'
+        ? '/trainer/workspace'
+        : '/workspace';
+    return <Navigate to={target} replace />;
   }
 
   return children;

@@ -1,3 +1,4 @@
+const bcrypt = require("bcrypt");
 const Member = require("../models/Member");
 const Attendance = require("../models/Attendance");
 const Branch = require("../models/Branch");
@@ -8,11 +9,23 @@ const Payment = require("../models/Payment");
 const Expense = require("../models/Expense");
 const Product = require("../models/Product");
 const Equipment = require("../models/Equipment");
+const { emitAuditLog } = require("../services/superAdminAuditClient");
 
 // Helper to resolve branchId safely (strictly locked to req.branchId for BRANCH_MANAGER)
 const resolveBranchId = (req) => {
   if (req.isBranchManager) return req.branchId;
-  return req.query.branchId || req.body.branchId || null;
+  return req.query?.branchId || req.body?.branchId || null;
+};
+
+// For Gym Owner POST creation: fallback to first active branch if not explicitly specified
+const resolveOrDefaultBranchId = async (req) => {
+  const explicit = resolveBranchId(req);
+  if (explicit) return explicit;
+  if (!req.isBranchManager) {
+    const firstBranch = await Branch.findOne({ gymId: req.gym._id, isDeleted: false });
+    return firstBranch ? firstBranch._id : null;
+  }
+  return null;
 };
 
 const getBranchScope = (req) => {
@@ -202,6 +215,7 @@ const getBranchDashboard = async (req, res) => {
     return res.status(200).json({
       success: true,
       data: {
+        isSubscriptionExpired: Boolean(req.isGymExpired),
         branch: req.branch || null,
         gym: { name: req.gym.name, email: req.gym.email },
         cards: {
@@ -238,7 +252,7 @@ const getBranchDashboard = async (req, res) => {
 // ==========================================
 const getTrainers = async (req, res) => {
   try {
-    const trainers = await Trainer.find(getBranchScope(req)).sort({ createdAt: -1 });
+    const trainers = await Trainer.find(getBranchScope(req)).select("-password").sort({ createdAt: -1 });
     return res.status(200).json({ success: true, data: trainers });
   } catch (error) {
     return res.status(500).json({ success: false, message: "Failed to fetch trainers" });
@@ -247,14 +261,41 @@ const getTrainers = async (req, res) => {
 
 const createTrainer = async (req, res) => {
   try {
-    const branchId = resolveBranchId(req);
-    if (!branchId) return res.status(400).json({ success: false, message: "Branch ID required" });
-    const trainer = await Trainer.create({
-      ...req.body,
-      gymId: req.gym._id,
-      branchId,
+    const branchId = await resolveOrDefaultBranchId(req);
+    if (!branchId) return res.status(400).json({ success: false, message: "Please create a gym branch first" });
+
+    const branch = await Branch.findOne({ _id: branchId, gymId: req.gym._id, isDeleted: false });
+    if (!branch) return res.status(404).json({ success: false, message: "Selected branch not found" });
+
+    const payload = { ...req.body, gymId: req.gym._id, branchId: branch._id, branchName: branch.name };
+    if (payload.email) {
+      payload.email = payload.email.trim().toLowerCase();
+      const exists = await Trainer.findOne({ email: payload.email });
+      if (exists) {
+        return res.status(409).json({ success: false, message: "A trainer with this email already exists" });
+      }
+    }
+    if (payload.password && String(payload.password).trim().length >= 6) {
+      payload.password = await bcrypt.hash(String(payload.password).trim(), 10);
+    } else {
+      delete payload.password;
+    }
+
+    const trainer = await Trainer.create(payload);
+    const safeTrainer = trainer.toObject();
+    delete safeTrainer.password;
+
+    emitAuditLog({
+      action: req.isBranchManager ? "MANAGER_TRAINER_ADDED" : "OWNER_TRAINER_ADDED",
+      category: "USER",
+      adminEmail: req.user?.email || "workspace@gymsaas.com",
+      adminName: req.user?.name || "Workspace Admin",
+      targetEntity: trainer.name,
+      targetId: trainer._id,
+      details: { branchName: branch.name, specialization: trainer.specialization },
     });
-    return res.status(201).json({ success: true, message: "Trainer added successfully", data: trainer });
+
+    return res.status(201).json({ success: true, message: "Trainer added successfully", data: safeTrainer });
   } catch (error) {
     return res.status(500).json({ success: false, message: error.message || "Failed to add trainer" });
   }
@@ -262,11 +303,23 @@ const createTrainer = async (req, res) => {
 
 const updateTrainer = async (req, res) => {
   try {
+    const updateData = { ...req.body };
+    if (updateData.password && String(updateData.password).trim().length >= 6) {
+      updateData.password = await bcrypt.hash(String(updateData.password).trim(), 10);
+    } else {
+      delete updateData.password;
+    }
+
+    if (!req.isBranchManager && updateData.branchId) {
+      const branch = await Branch.findOne({ _id: updateData.branchId, gymId: req.gym._id, isDeleted: false });
+      if (branch) updateData.branchName = branch.name;
+    }
+
     const trainer = await Trainer.findOneAndUpdate(
       { _id: req.params.id, ...getBranchScope(req) },
-      req.body,
+      updateData,
       { new: true }
-    );
+    ).select("-password");
     if (!trainer) return res.status(404).json({ success: false, message: "Trainer not found" });
     return res.status(200).json({ success: true, message: "Trainer updated", data: trainer });
   } catch (error) {
@@ -298,8 +351,8 @@ const getStaff = async (req, res) => {
 
 const createStaff = async (req, res) => {
   try {
-    const branchId = resolveBranchId(req);
-    if (!branchId) return res.status(400).json({ success: false, message: "Branch ID required" });
+    const branchId = await resolveOrDefaultBranchId(req);
+    if (!branchId) return res.status(400).json({ success: false, message: "Please create a gym branch first" });
     // Explicitly prevent creating SUPER_ADMIN or GYM_OWNER via staff endpoint
     const allowedRoles = ["RECEPTIONIST", "ACCOUNTANT", "CLEANER", "SECURITY", "OTHER"];
     const role = allowedRoles.includes(req.body.role) ? req.body.role : "OTHER";
@@ -309,6 +362,15 @@ const createStaff = async (req, res) => {
       role,
       gymId: req.gym._id,
       branchId,
+    });
+    emitAuditLog({
+      action: req.isBranchManager ? "MANAGER_STAFF_ADDED" : "OWNER_STAFF_ADDED",
+      category: "USER",
+      adminEmail: req.user?.email || "workspace@gymsaas.com",
+      adminName: `${req.user?.name || "User"} (${req.isBranchManager ? "Branch Manager" : "Gym Owner"})`,
+      targetEntity: `${staff.name} (${staff.role})`,
+      targetId: staff._id,
+      details: { gymName: req.gym?.name },
     });
     return res.status(201).json({ success: true, message: "Staff member added", data: staff });
   } catch (error) {
@@ -384,12 +446,21 @@ const getLeads = async (req, res) => {
 
 const createLead = async (req, res) => {
   try {
-    const branchId = resolveBranchId(req);
-    if (!branchId) return res.status(400).json({ success: false, message: "Branch ID required" });
+    const branchId = await resolveOrDefaultBranchId(req);
+    if (!branchId) return res.status(400).json({ success: false, message: "Please create a gym branch first" });
     const lead = await Lead.create({
       ...req.body,
       gymId: req.gym._id,
       branchId,
+    });
+    emitAuditLog({
+      action: req.isBranchManager ? "MANAGER_LEAD_CREATED" : "OWNER_LEAD_CREATED",
+      category: "SYSTEM",
+      adminEmail: req.user?.email || "workspace@gymsaas.com",
+      adminName: `${req.user?.name || "User"} (${req.isBranchManager ? "Branch Manager" : "Gym Owner"})`,
+      targetEntity: lead.name,
+      targetId: lead._id,
+      details: { interestedPlan: lead.interestedPlan, gymName: req.gym?.name },
     });
     return res.status(201).json({ success: true, message: "Enquiry logged successfully", data: lead });
   } catch (error) {
@@ -490,8 +561,8 @@ const getPayments = async (req, res) => {
 
 const createPayment = async (req, res) => {
   try {
-    const branchId = resolveBranchId(req);
-    if (!branchId) return res.status(400).json({ success: false, message: "Branch ID required" });
+    const branchId = await resolveOrDefaultBranchId(req);
+    if (!branchId) return res.status(400).json({ success: false, message: "Please create a gym branch first" });
     const payment = await Payment.create({
       ...req.body,
       gymId: req.gym._id,
@@ -531,13 +602,22 @@ const getExpenses = async (req, res) => {
 
 const createExpense = async (req, res) => {
   try {
-    const branchId = resolveBranchId(req);
-    if (!branchId) return res.status(400).json({ success: false, message: "Branch ID required" });
+    const branchId = await resolveOrDefaultBranchId(req);
+    if (!branchId) return res.status(400).json({ success: false, message: "Please create a gym branch first" });
     const expense = await Expense.create({
       ...req.body,
       gymId: req.gym._id,
       branchId,
       addedBy: req.user.name || "Branch Manager",
+    });
+    emitAuditLog({
+      action: req.isBranchManager ? "MANAGER_EXPENSE_LOGGED" : "OWNER_EXPENSE_LOGGED",
+      category: "SYSTEM",
+      adminEmail: req.user?.email || "workspace@gymsaas.com",
+      adminName: `${req.user?.name || "User"} (${req.isBranchManager ? "Branch Manager" : "Gym Owner"})`,
+      targetEntity: `${expense.title} (₹${expense.amount})`,
+      targetId: expense._id,
+      details: { category: expense.category, gymName: req.gym?.name },
     });
     return res.status(201).json({ success: true, message: "Expense logged", data: expense });
   } catch (error) {
@@ -569,8 +649,8 @@ const getProducts = async (req, res) => {
 
 const createProduct = async (req, res) => {
   try {
-    const branchId = resolveBranchId(req);
-    if (!branchId) return res.status(400).json({ success: false, message: "Branch ID required" });
+    const branchId = await resolveOrDefaultBranchId(req);
+    if (!branchId) return res.status(400).json({ success: false, message: "Please create a gym branch first" });
     const product = await Product.create({
       ...req.body,
       gymId: req.gym._id,
@@ -679,8 +759,8 @@ const getEquipment = async (req, res) => {
 
 const createEquipment = async (req, res) => {
   try {
-    const branchId = resolveBranchId(req);
-    if (!branchId) return res.status(400).json({ success: false, message: "Branch ID required" });
+    const branchId = await resolveOrDefaultBranchId(req);
+    if (!branchId) return res.status(400).json({ success: false, message: "Please create a gym branch first" });
     const item = await Equipment.create({
       ...req.body,
       gymId: req.gym._id,

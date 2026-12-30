@@ -5,6 +5,7 @@ import { clearAuth } from '../../store/slices/authSlice';
 import DynamicLogo from '../../components/DynamicLogo';
 import gymOwnerApi from '../../services/gymOwnerApi';
 import OAuthOnboardingModal from '../../components/modals/OAuthOnboardingModal';
+import { BranchManagerOperationsTabs } from '../branch-manager/BranchManagerOperationsTabs';
 import Swal from 'sweetalert2';
 import {
   LayoutDashboard,
@@ -48,6 +49,12 @@ import {
   Zap,
   Sparkles,
   CreditCard,
+  PhoneCall,
+  Wallet,
+  Receipt,
+  Package,
+  BarChart3,
+  Dumbbell,
 } from 'lucide-react';
 
 const FALLBACK_PLANS = [
@@ -125,7 +132,28 @@ const Dashboard = () => {
   const [dashboardData, setDashboardData] = useState(null);
   const [branches, setBranches] = useState([]);
   const [managers, setManagers] = useState([]);
+  const [trainers, setTrainers] = useState([]);
+  const [staffList, setStaffList] = useState([]);
+  const [leads, setLeads] = useState([]);
+  const [payments, setPayments] = useState([]);
+  const [expenses, setExpenses] = useState([]);
+  const [products, setProducts] = useState([]);
+  const [equipment, setEquipment] = useState([]);
+  const [opsNotifications, setOpsNotifications] = useState([]);
   const [members, setMembers] = useState([]);
+  const [membershipFilter, setMembershipFilter] = useState('ALL');
+  const [staffRoleFilter, setStaffRoleFilter] = useState('ALL');
+  const [showStaffModal, setShowStaffModal] = useState(false);
+  const [editingStaff, setEditingStaff] = useState(null);
+  const [staffForm, setStaffForm] = useState({
+    name: '',
+    email: '',
+    phone: '',
+    role: 'RECEPTIONIST',
+    salary: 15000,
+    shift: '08:00 AM - 05:00 PM',
+    branchId: '',
+  });
   const [attendanceLogs, setAttendanceLogs] = useState([]);
   const [gymProfile, setGymProfile] = useState(null);
 
@@ -158,6 +186,21 @@ const Dashboard = () => {
     password: '',
     phone: '',
     branchId: '',
+  });
+
+  const [showTrainerModal, setShowTrainerModal] = useState(false);
+  const [editingTrainer, setEditingTrainer] = useState(null);
+  const [trainerForm, setTrainerForm] = useState({
+    name: '',
+    email: '',
+    password: '',
+    phone: '',
+    branchId: '',
+    specialization: 'Strength & Conditioning',
+    experience: '2 Years',
+    salary: 25000,
+    availability: '06:00 AM - 02:00 PM',
+    schedule: 'Mon - Sat',
   });
 
   const [showMemberModal, setShowMemberModal] = useState(false);
@@ -245,14 +288,22 @@ const Dashboard = () => {
   const loadData = async () => {
     try {
       setLoading(true);
-      const [dashRes, branchRes, mgrRes, memRes, attRes, gymRes, plansRes] = await Promise.allSettled([
+      const [dashRes, branchRes, mgrRes, trRes, memRes, attRes, gymRes, plansRes, stRes, leadRes, payRes, expRes, prodRes, eqRes, opsDashRes] = await Promise.allSettled([
         gymOwnerApi.get('/api/owner/dashboard/stats'),
         gymOwnerApi.get('/api/owner/branches'),
         gymOwnerApi.get('/api/owner/branch-managers'),
+        gymOwnerApi.get('/api/owner/branch-ops/trainers'),
         gymOwnerApi.get('/api/owner/members'),
         gymOwnerApi.get('/api/owner/attendance'),
         gymOwnerApi.get('/api/owner/gym/profile'),
         gymOwnerApi.get('/api/public/plans'),
+        gymOwnerApi.get('/api/owner/branch-ops/staff'),
+        gymOwnerApi.get('/api/owner/branch-ops/leads'),
+        gymOwnerApi.get('/api/owner/branch-ops/payments'),
+        gymOwnerApi.get('/api/owner/branch-ops/expenses'),
+        gymOwnerApi.get('/api/owner/branch-ops/products'),
+        gymOwnerApi.get('/api/owner/branch-ops/equipment'),
+        gymOwnerApi.get('/api/owner/branch-ops/dashboard'),
       ]);
 
       if (dashRes.status === 'fulfilled' && dashRes.value.data?.success) {
@@ -263,6 +314,30 @@ const Dashboard = () => {
       }
       if (mgrRes.status === 'fulfilled' && mgrRes.value.data?.success) {
         setManagers(mgrRes.value.data.data);
+      }
+      if (trRes.status === 'fulfilled' && trRes.value.data?.success) {
+        setTrainers(trRes.value.data.data);
+      }
+      if (stRes.status === 'fulfilled' && stRes.value.data?.success) {
+        setStaffList(stRes.value.data.data);
+      }
+      if (leadRes.status === 'fulfilled' && leadRes.value.data?.success) {
+        setLeads(leadRes.value.data.data);
+      }
+      if (payRes.status === 'fulfilled' && payRes.value.data?.success) {
+        setPayments(payRes.value.data.data);
+      }
+      if (expRes.status === 'fulfilled' && expRes.value.data?.success) {
+        setExpenses(expRes.value.data.data);
+      }
+      if (prodRes.status === 'fulfilled' && prodRes.value.data?.success) {
+        setProducts(prodRes.value.data.data);
+      }
+      if (eqRes.status === 'fulfilled' && eqRes.value.data?.success) {
+        setEquipment(eqRes.value.data.data);
+      }
+      if (opsDashRes.status === 'fulfilled' && opsDashRes.value.data?.success) {
+        setOpsNotifications(opsDashRes.value.data.data?.notifications || []);
       }
       if (memRes.status === 'fulfilled' && memRes.value.data?.success) {
         setMembers(memRes.value.data.data);
@@ -276,7 +351,8 @@ const Dashboard = () => {
       if (gymRes.status === 'fulfilled' && gymRes.value.data?.success) {
         const gymData = gymRes.value.data.data;
         setGymProfile(gymData);
-        if (!gymData.isConfigured || !gymData.name?.trim()) {
+        const isOAuthUser = user?.authProvider === 'GOOGLE' || user?.authProvider === 'GITHUB';
+        if (isOAuthUser && (!gymData.isConfigured || !gymData.name?.trim())) {
           setShowOAuthOnboarding(true);
         } else {
           setShowOAuthOnboarding(false);
@@ -314,6 +390,17 @@ const Dashboard = () => {
     loadData();
   }, []);
 
+  const loadRazorpayScript = () => {
+    return new Promise((resolve) => {
+      if (window.Razorpay) return resolve(true);
+      const script = document.createElement('script');
+      script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+      script.onload = () => resolve(true);
+      script.onerror = () => resolve(false);
+      document.body.appendChild(script);
+    });
+  };
+
   const handleRenewPlan = async (plan) => {
     try {
       setRenewingPlanId(plan._id || plan.id);
@@ -333,31 +420,116 @@ const Dashboard = () => {
         trialDays: 0,
       };
 
-      const res = await gymOwnerApi.post('/api/owner/gym/select-plan', payload);
-      if (res.data?.success) {
-        localStorage.setItem(
-          'gymSelectedPlan',
-          JSON.stringify({ ...payload, activatedAt: new Date().toISOString() })
-        );
-        setShowRenewModal(false);
-        await Swal.fire({
-          title: 'Plan Activated Successfully! 🎉',
-          text: `Your ${payload.planName} has been renewed and activated. All gym modules are unlocked!`,
-          icon: 'success',
+      // 1. Create Razorpay Order
+      const orderRes = await gymOwnerApi.post('/api/owner/payments/razorpay/create-order', {
+        amount: price,
+        planName: payload.planName,
+        billingCycle: payload.billingCycle,
+        maxBranches: payload.maxBranches,
+        maxMembers: payload.maxMembers,
+      });
+
+      const { mode, keyId, order } = orderRes.data;
+
+      const completeVerification = async (rzpResponse, paymentMode) => {
+        const verifyRes = await gymOwnerApi.post('/api/owner/payments/razorpay/verify', {
+          ...rzpResponse,
+          ...payload,
+          mode: paymentMode,
+        });
+
+        if (verifyRes.data?.success) {
+          localStorage.setItem(
+            'gymSelectedPlan',
+            JSON.stringify({ ...payload, activatedAt: new Date().toISOString() })
+          );
+          setShowRenewModal(false);
+          await Swal.fire({
+            title: 'Payment Verified & Plan Activated!',
+            text: `Your ${payload.planName} is now active. Gym Owner, Branch Managers, and Trainers are all unlocked!`,
+            icon: 'success',
+            confirmButtonColor: '#ff2a2a',
+            background: '#000000',
+            color: '#ffffff',
+          });
+          loadData();
+        }
+      };
+
+      if (mode === 'LIVE' && keyId) {
+        const sdkLoaded = await loadRazorpayScript();
+        if (!sdkLoaded) {
+          throw new Error('Failed to load Razorpay Checkout SDK. Please check your internet connection.');
+        }
+
+        const rzp = new window.Razorpay({
+          key: keyId,
+          amount: order.amount,
+          currency: order.currency || 'INR',
+          name: 'Ro-Fitness Gym SaaS',
+          description: `${payload.planName} (${payload.billingCycle})`,
+          order_id: order.id,
+          prefill: {
+            name: user?.name || gymProfile?.ownerName || '',
+            email: user?.email || gymProfile?.ownerEmail || '',
+            contact: gymProfile?.phone || user?.phone || '',
+          },
+          theme: { color: '#ff2a2a' },
+          handler: async (response) => {
+            try {
+              await completeVerification(response, 'LIVE');
+            } catch (verErr) {
+              Swal.fire({
+                title: 'Verification Failed',
+                text: verErr.response?.data?.message || 'Payment verification failed.',
+                icon: 'error',
+                background: '#000000',
+                color: '#ffffff',
+              });
+            }
+          },
+        });
+        rzp.open();
+      } else {
+        // Test Simulation Mode when Razorpay keys are not yet added to .env
+        const confirmRes = await Swal.fire({
+          title: 'Razorpay Checkout (Test Mode)',
+          html: `
+            <div style="font-size:0.9rem;color:#cbd5e1;line-height:1.6;">
+              <p><strong>Plan:</strong> ${payload.planName} (${payload.billingCycle})</p>
+              <p><strong>Amount:</strong> ₹${price.toLocaleString()}</p>
+              <p><strong>Order ID:</strong> <code>${order.id}</code></p>
+              <p style="font-size:0.78rem;color:#94a3b8;margin-top:8px;">Add <code>RAZORPAY_KEY_ID</code> & <code>RAZORPAY_KEY_SECRET</code> in <code>services/gym-owner-service/.env</code> for live Razorpay gateway.</p>
+            </div>
+          `,
+          icon: 'info',
+          showCancelButton: true,
+          confirmButtonText: `Pay ₹${price.toLocaleString()} Now`,
+          cancelButtonText: 'Cancel',
           confirmButtonColor: '#ff2a2a',
-          background: '#10141d',
+          background: '#000000',
           color: '#ffffff',
         });
-        loadData();
+
+        if (confirmRes.isConfirmed) {
+          await completeVerification(
+            {
+              razorpay_order_id: order.id,
+              razorpay_payment_id: `pay_sim_${Date.now()}`,
+              razorpay_signature: 'simulated_signature',
+            },
+            'TEST_SIMULATION'
+          );
+        }
       }
     } catch (err) {
       console.error('Renew plan error:', err);
       Swal.fire({
-        title: 'Renewal Failed',
-        text: err.response?.data?.message || 'Could not renew plan. Please try again.',
+        title: 'Payment Failed',
+        text: err.response?.data?.message || err.message || 'Could not process Razorpay payment. Please try again.',
         icon: 'error',
         confirmButtonColor: '#ff2a2a',
-        background: '#10141d',
+        background: '#000000',
         color: '#ffffff',
       });
     } finally {
@@ -689,7 +861,17 @@ const Dashboard = () => {
     { id: 'Branches', label: 'Branches', icon: GitBranch, count: branches.length },
     { id: 'BranchManagers', label: 'Branch Managers', icon: UserCheck, count: managers.length },
     { id: 'Members', label: 'Members Directory', icon: Users, count: members.length },
+    { id: 'Memberships', label: 'Memberships', icon: CreditCard },
     { id: 'Attendance', label: 'Live RFID Attendance', icon: CalendarCheck2 },
+    { id: 'Trainers', label: 'Trainers', icon: Award, count: trainers.length },
+    { id: 'Staff', label: 'Staff', icon: UserCheck, count: staffList.length },
+    { id: 'Leads', label: 'Leads / CRM', icon: PhoneCall, count: leads.length },
+    { id: 'Payments', label: 'Payments', icon: Wallet },
+    { id: 'Expenses', label: 'Expenses', icon: Receipt },
+    { id: 'Products', label: 'Products & Inventory', icon: Package },
+    { id: 'Equipment', label: 'Equipment', icon: Dumbbell },
+    { id: 'Reports', label: 'Reports & Analytics', icon: BarChart3 },
+    { id: 'Notifications', label: 'Notifications', icon: Bell, count: opsNotifications.length },
     { id: 'Settings', label: 'Gym & Settings', icon: Settings },
   ];
 
@@ -1565,6 +1747,125 @@ const Dashboard = () => {
             </div>
           )}
 
+          {/* =================== TAB 3B: TRAINERS MANAGEMENT =================== */}
+          {activeTab === 'Trainers' && (
+            <div className="content-card">
+              <div className="card-header-clean flex-wrap gap-3">
+                <div>
+                  <h3 className="card-title">Gym Trainers ({trainers.length})</h3>
+                  <p className="text-muted" style={{ fontSize: '0.82rem' }}>
+                    Add trainers, assign branches, and set their login credentials
+                  </p>
+                </div>
+                <button
+                  className="btn-red"
+                  onClick={() => {
+                    setEditingTrainer(null);
+                    setTrainerForm({
+                      name: '',
+                      email: '',
+                      password: '',
+                      phone: '',
+                      branchId: branches[0]?._id || '',
+                      specialization: 'Strength & Conditioning',
+                      experience: '2 Years',
+                      salary: 25000,
+                      availability: '06:00 AM - 02:00 PM',
+                      schedule: 'Mon - Sat',
+                    });
+                    setShowTrainerModal(true);
+                  }}
+                >
+                  <UserPlus size={16} />
+                  <span>Add Trainer</span>
+                </button>
+              </div>
+
+              {trainers.length > 0 ? (
+                <div className="table-responsive">
+                  <table className="custom-table align-middle">
+                    <thead>
+                      <tr>
+                        <th>Trainer</th>
+                        <th>Branch</th>
+                        <th>Specialization</th>
+                        <th>Schedule</th>
+                        <th>Salary</th>
+                        <th>Status</th>
+                        <th className="text-end">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {trainers.map((t) => (
+                        <tr key={t._id}>
+                          <td>
+                            <strong className="text-white d-block">{t.name}</strong>
+                            <small className="text-muted">{t.email || t.phone}</small>
+                          </td>
+                          <td><span className="badge badge-owner">{t.branchName || 'Branch'}</span></td>
+                          <td className="text-silver">{t.specialization}</td>
+                          <td className="text-muted small">{t.availability}</td>
+                          <td className="text-white fw-bold">₹{(t.salary || 0).toLocaleString()}</td>
+                          <td><span className={`badge ${t.status === 'ACTIVE' ? 'badge-success' : 'badge-danger'}`}>{t.status}</span></td>
+                          <td className="text-end">
+                            <button
+                              className="btn btn-outline-secondary btn-sm p-1 px-2 border-dark text-white me-1"
+                              onClick={() => {
+                                setEditingTrainer(t);
+                                setTrainerForm({ ...t, password: '' });
+                                setShowTrainerModal(true);
+                              }}
+                              title="Edit Trainer"
+                            >
+                              <Edit2 size={13} />
+                            </button>
+                            <button
+                              className="btn btn-outline-danger btn-sm p-1 px-2 border-0 text-red"
+                              onClick={async () => {
+                                await gymOwnerApi.delete(`/api/owner/branch-ops/trainers/${t._id}`);
+                                loadData();
+                              }}
+                              title="Delete Trainer"
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="text-center py-5 text-muted">
+                  <Award size={48} className="mb-3 text-red" />
+                  <h4>No Trainers Added Yet</h4>
+                  <p>Add trainers and set their email & password so they can log in to their Trainer Workspace.</p>
+                  <button
+                    className="btn-red mt-2"
+                    onClick={() => {
+                      setEditingTrainer(null);
+                      setTrainerForm({
+                        name: '',
+                        email: '',
+                        password: '',
+                        phone: '',
+                        branchId: branches[0]?._id || '',
+                        specialization: 'Strength & Conditioning',
+                        experience: '2 Years',
+                        salary: 25000,
+                        availability: '06:00 AM - 02:00 PM',
+                        schedule: 'Mon - Sat',
+                      });
+                      setShowTrainerModal(true);
+                    }}
+                  >
+                    <UserPlus size={16} /> Add First Trainer
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* =================== TAB 4: MEMBERS DIRECTORY =================== */}
           {activeTab === 'Members' && (
             <div className="content-card">
@@ -1692,6 +1993,207 @@ const Dashboard = () => {
                 </div>
               )}
             </div>
+          )}
+
+          {/* =================== TAB 4B: MEMBERSHIPS MANAGEMENT =================== */}
+          {activeTab === 'Memberships' && (
+            <div className="content-card">
+              <div className="card-header-clean flex-wrap gap-3">
+                <div>
+                  <h3 className="card-title">Membership Plans & Renewals</h3>
+                  <p className="text-muted small m-0">Monitor active, expired, and expiring memberships; renew plans instantly</p>
+                </div>
+              </div>
+              <div className="d-flex flex-wrap gap-2 mb-3">
+                {[
+                  { id: 'ALL', label: 'All Memberships' },
+                  { id: 'ACTIVE', label: 'Active' },
+                  { id: 'EXPIRING_SOON', label: 'Expiring Soon (7d)' },
+                  { id: 'EXPIRED', label: 'Expired' },
+                ].map((t) => (
+                  <button
+                    key={t.id}
+                    className={`btn btn-sm ${membershipFilter === t.id ? 'btn-danger' : 'btn-outline-secondary border-dark text-white'}`}
+                    onClick={() => setMembershipFilter(t.id)}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+              <div className="table-responsive">
+                <table className="custom-table align-middle">
+                  <thead>
+                    <tr>
+                      <th>Member</th>
+                      <th>Branch</th>
+                      <th>Plan</th>
+                      <th>Expiry Date</th>
+                      <th>Amount</th>
+                      <th>Status</th>
+                      <th className="text-end">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {members
+                      .filter((m) => {
+                        const now = new Date();
+                        const seven = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+                        const end = m.endDate ? new Date(m.endDate) : null;
+                        if (membershipFilter === 'ACTIVE') return m.status === 'ACTIVE' && (!end || end > now);
+                        if (membershipFilter === 'EXPIRED') return m.status === 'EXPIRED' || (end && end <= now);
+                        if (membershipFilter === 'EXPIRING_SOON') return end && end > now && end <= seven;
+                        return true;
+                      })
+                      .map((m) => (
+                        <tr key={m._id}>
+                          <td className="text-white fw-bold">{m.name}</td>
+                          <td className="text-muted small">{m.branchName || 'Main'}</td>
+                          <td><span className="badge badge-owner">{m.planType}</span></td>
+                          <td className="text-silver small">{m.endDate ? new Date(m.endDate).toLocaleDateString() : '—'}</td>
+                          <td className="text-white fw-bold">₹{m.amountPaid || 0}</td>
+                          <td><span className={`badge ${m.status === 'ACTIVE' ? 'badge-success' : 'badge-danger'}`}>{m.status}</span></td>
+                          <td className="text-end">
+                            <button
+                              className="btn btn-sm btn-danger"
+                              onClick={async () => {
+                                const { value: formValues } = await Swal.fire({
+                                  title: `Renew Membership: ${m.name}`,
+                                  html: `
+                                    <select id="owner-renew-plan" class="swal2-input" style="background:#000;color:#fff;">
+                                      <option value="MONTHLY">Monthly (30 Days)</option>
+                                      <option value="QUARTERLY">Quarterly (90 Days)</option>
+                                      <option value="HALF_YEARLY">Half Yearly (180 Days)</option>
+                                      <option value="ANNUAL">Annual (365 Days)</option>
+                                    </select>
+                                    <input id="owner-renew-amt" type="number" class="swal2-input" value="1500" placeholder="Amount (₹)">
+                                  `,
+                                  showCancelButton: true,
+                                  confirmButtonColor: '#ff2a2a',
+                                  background: '#000',
+                                  color: '#fff',
+                                  preConfirm: () => ({
+                                    planType: document.getElementById('owner-renew-plan').value,
+                                    amountPaid: Number(document.getElementById('owner-renew-amt').value) || 1500,
+                                  }),
+                                });
+                                if (formValues) {
+                                  await gymOwnerApi.patch(`/api/owner/members/${m._id}/renew`, formValues);
+                                  loadData();
+                                }
+                              }}
+                            >
+                              Renew
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* =================== TAB 4C: STAFF MANAGEMENT =================== */}
+          {activeTab === 'Staff' && (
+            <div className="content-card">
+              <div className="card-header-clean flex-wrap gap-3">
+                <div>
+                  <h3 className="card-title">Branch Staff ({staffList.length})</h3>
+                  <p className="text-muted small m-0">Receptionists, accountants, cleaners & security across your branches</p>
+                </div>
+                <button
+                  className="btn-red"
+                  onClick={() => {
+                    setEditingStaff(null);
+                    setStaffForm({
+                      name: '',
+                      email: '',
+                      phone: '',
+                      role: 'RECEPTIONIST',
+                      salary: 15000,
+                      shift: '08:00 AM - 05:00 PM',
+                      branchId: branches[0]?._id || '',
+                    });
+                    setShowStaffModal(true);
+                  }}
+                >
+                  <UserPlus size={16} /> Add Staff
+                </button>
+              </div>
+              <div className="d-flex flex-wrap gap-2 mb-3">
+                {['ALL', 'RECEPTIONIST', 'ACCOUNTANT', 'CLEANER', 'SECURITY', 'OTHER'].map((r) => (
+                  <button key={r} className={`btn btn-sm ${staffRoleFilter === r ? 'btn-danger' : 'btn-outline-secondary border-dark text-white'}`} onClick={() => setStaffRoleFilter(r)}>
+                    {r}
+                  </button>
+                ))}
+              </div>
+              <div className="table-responsive">
+                <table className="custom-table align-middle">
+                  <thead>
+                    <tr>
+                      <th>Name</th>
+                      <th>Role</th>
+                      <th>Shift</th>
+                      <th>Salary</th>
+                      <th>Today Attendance</th>
+                      <th className="text-end">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {staffList
+                      .filter((s) => staffRoleFilter === 'ALL' || s.role === staffRoleFilter)
+                      .map((s) => {
+                        const todayStr = new Date().toISOString().slice(0, 10);
+                        const todayRec = (s.attendanceRecords || []).find((r) => r.date === todayStr);
+                        return (
+                          <tr key={s._id}>
+                            <td>
+                              <strong className="text-white d-block">{s.name}</strong>
+                              <small className="text-muted">{s.phone}</small>
+                            </td>
+                            <td><span className="badge badge-owner">{s.role}</span></td>
+                            <td className="text-silver small">{s.shift}</td>
+                            <td className="text-white fw-bold">₹{(s.salary || 0).toLocaleString()}</td>
+                            <td>
+                              {todayRec ? (
+                                <span className={`badge ${todayRec.status === 'PRESENT' ? 'badge-success' : 'badge-danger'}`}>{todayRec.status}</span>
+                              ) : (
+                                <div className="d-flex gap-1">
+                                  <button className="btn btn-sm btn-outline-success py-0 px-2" onClick={async () => { await gymOwnerApi.post(`/api/owner/branch-ops/staff/${s._id}/attendance`, { status: 'PRESENT' }); loadData(); }}>P</button>
+                                  <button className="btn btn-sm btn-outline-danger py-0 px-2" onClick={async () => { await gymOwnerApi.post(`/api/owner/branch-ops/staff/${s._id}/attendance`, { status: 'ABSENT' }); loadData(); }}>A</button>
+                                </div>
+                              )}
+                            </td>
+                            <td className="text-end">
+                              <button className="btn btn-sm btn-outline-secondary border-dark text-white me-1" onClick={() => { setEditingStaff(s); setStaffForm(s); setShowStaffModal(true); }}><Edit2 size={13} /></button>
+                              <button className="btn btn-sm btn-outline-danger border-0" onClick={async () => { await gymOwnerApi.delete(`/api/owner/branch-ops/staff/${s._id}`); loadData(); }}><Trash2 size={13} /></button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* =================== TABS: BRANCH OPERATIONS (SHARED WITH MANAGER) =================== */}
+          {['Leads', 'Payments', 'Expenses', 'Products', 'Equipment', 'Reports', 'Notifications'].includes(activeTab) && (
+            <BranchManagerOperationsTabs
+              activeTab={activeTab}
+              branch={branches[0] || gymProfile}
+              members={members}
+              trainers={trainers}
+              staff={staffList}
+              leads={leads}
+              payments={payments}
+              expenses={expenses}
+              products={products}
+              equipment={equipment}
+              notifications={opsNotifications}
+              dashboardData={dashboardData}
+              reloadAll={loadData}
+            />
           )}
 
           {/* =================== TAB 5: LIVE RFID ATTENDANCE =================== */}
@@ -2595,6 +3097,151 @@ const Dashboard = () => {
           loadData();
         }}
       />
+
+      {/* =================== MODAL: ADD / EDIT TRAINER =================== */}
+      {showTrainerModal && (
+        <div className="custom-modal-backdrop" onClick={() => setShowTrainerModal(false)}>
+          <div className="custom-modal-card" style={{ maxWidth: '620px' }} onClick={(e) => e.stopPropagation()}>
+            <div className="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom border-dark">
+              <h4 className="m-0 text-white">{editingTrainer ? 'Edit Trainer' : 'Add New Trainer'}</h4>
+              <button className="btn text-white p-1" onClick={() => setShowTrainerModal(false)}>
+                <X size={18} />
+              </button>
+            </div>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                try {
+                  if (editingTrainer) {
+                    const res = await gymOwnerApi.put(`/api/owner/branch-ops/trainers/${editingTrainer._id}`, trainerForm);
+                    if (res.data?.data) {
+                      setTrainers((prev) => prev.map((t) => (t._id === editingTrainer._id ? res.data.data : t)));
+                    }
+                    Swal.fire({ title: 'Updated', text: 'Trainer updated!', icon: 'success', timer: 1300, showConfirmButton: false, background: '#000', color: '#fff' });
+                  } else {
+                    const res = await gymOwnerApi.post('/api/owner/branch-ops/trainers', trainerForm);
+                    if (res.data?.data) {
+                      setTrainers((prev) => [res.data.data, ...prev]);
+                    }
+                    Swal.fire({ title: 'Added', text: 'Trainer created! They can now Sign In with their email & password.', icon: 'success', timer: 1600, showConfirmButton: false, background: '#000', color: '#fff' });
+                  }
+                  setShowTrainerModal(false);
+                  loadData();
+                } catch (err) {
+                  Swal.fire({ title: 'Error', text: err.response?.data?.message || 'Failed to save trainer', icon: 'error', background: '#000', color: '#fff' });
+                }
+              }}
+              className="row g-3"
+            >
+              <div className="col-md-6">
+                <label className="label-athletic">Full Name *</label>
+                <input type="text" className="input-athletic" style={{ paddingLeft: 12 }} value={trainerForm.name} onChange={(e) => setTrainerForm({ ...trainerForm, name: e.target.value })} required />
+              </div>
+              <div className="col-md-6">
+                <label className="label-athletic">Phone Number *</label>
+                <input type="text" className="input-athletic" style={{ paddingLeft: 12 }} value={trainerForm.phone} onChange={(e) => setTrainerForm({ ...trainerForm, phone: e.target.value })} required />
+              </div>
+              <div className="col-md-6">
+                <label className="label-athletic">Login Email *</label>
+                <input type="email" className="input-athletic" style={{ paddingLeft: 12 }} value={trainerForm.email} onChange={(e) => setTrainerForm({ ...trainerForm, email: e.target.value })} placeholder="trainer@gym.com" required />
+              </div>
+              <div className="col-md-6">
+                <label className="label-athletic">{editingTrainer ? 'New Password (optional)' : 'Login Password *'}</label>
+                <input type="password" className="input-athletic" style={{ paddingLeft: 12 }} value={trainerForm.password} onChange={(e) => setTrainerForm({ ...trainerForm, password: e.target.value })} placeholder="Min 6 chars" required={!editingTrainer} />
+              </div>
+              <div className="col-md-6">
+                <label className="label-athletic">Assign Branch *</label>
+                <select className="input-athletic" style={{ paddingLeft: 12 }} value={trainerForm.branchId} onChange={(e) => setTrainerForm({ ...trainerForm, branchId: e.target.value })} required>
+                  <option value="">Select Branch</option>
+                  {branches.map((b) => (
+                    <option key={b._id} value={b._id}>{b.name} ({b.city})</option>
+                  ))}
+                </select>
+              </div>
+              <div className="col-md-6">
+                <label className="label-athletic">Specialization</label>
+                <input type="text" className="input-athletic" style={{ paddingLeft: 12 }} value={trainerForm.specialization} onChange={(e) => setTrainerForm({ ...trainerForm, specialization: e.target.value })} />
+              </div>
+              <div className="col-md-4">
+                <label className="label-athletic">Experience</label>
+                <input type="text" className="input-athletic" style={{ paddingLeft: 12 }} value={trainerForm.experience} onChange={(e) => setTrainerForm({ ...trainerForm, experience: e.target.value })} />
+              </div>
+              <div className="col-md-4">
+                <label className="label-athletic">Salary (₹)</label>
+                <input type="number" className="input-athletic" style={{ paddingLeft: 12 }} value={trainerForm.salary} onChange={(e) => setTrainerForm({ ...trainerForm, salary: Number(e.target.value) })} />
+              </div>
+              <div className="col-md-4">
+                <label className="label-athletic">Availability</label>
+                <input type="text" className="input-athletic" style={{ paddingLeft: 12 }} value={trainerForm.availability} onChange={(e) => setTrainerForm({ ...trainerForm, availability: e.target.value })} />
+              </div>
+              <div className="col-12 d-flex justify-content-end gap-2 mt-3">
+                <button type="button" className="btn btn-secondary-sm" onClick={() => setShowTrainerModal(false)}>Cancel</button>
+                <button type="submit" className="btn-red">{editingTrainer ? 'Update Trainer' : 'Create Trainer'}</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* =================== MODAL: ADD / EDIT STAFF =================== */}
+      {showStaffModal && (
+        <div className="custom-modal-backdrop" onClick={() => setShowStaffModal(false)}>
+          <div className="custom-modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom border-dark">
+              <h4 className="m-0 text-white">{editingStaff ? 'Edit Staff' : 'Add Branch Staff'}</h4>
+              <button className="btn text-white p-1" onClick={() => setShowStaffModal(false)}><X size={18} /></button>
+            </div>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                try {
+                  if (editingStaff) {
+                    await gymOwnerApi.put(`/api/owner/branch-ops/staff/${editingStaff._id}`, staffForm);
+                  } else {
+                    await gymOwnerApi.post('/api/owner/branch-ops/staff', staffForm);
+                  }
+                  setShowStaffModal(false);
+                  loadData();
+                } catch (err) {
+                  Swal.fire({ title: 'Error', text: err.response?.data?.message || 'Failed to save staff', icon: 'error', background: '#000', color: '#fff' });
+                }
+              }}
+              className="row g-3"
+            >
+              <div className="col-md-6">
+                <label className="label-athletic">Full Name *</label>
+                <input type="text" className="input-athletic" style={{ paddingLeft: 12 }} value={staffForm.name} onChange={(e) => setStaffForm({ ...staffForm, name: e.target.value })} required />
+              </div>
+              <div className="col-md-6">
+                <label className="label-athletic">Phone *</label>
+                <input type="text" className="input-athletic" style={{ paddingLeft: 12 }} value={staffForm.phone} onChange={(e) => setStaffForm({ ...staffForm, phone: e.target.value })} required />
+              </div>
+              <div className="col-md-4">
+                <label className="label-athletic">Role</label>
+                <select className="input-athletic" style={{ paddingLeft: 12 }} value={staffForm.role} onChange={(e) => setStaffForm({ ...staffForm, role: e.target.value })}>
+                  <option value="RECEPTIONIST">Receptionist</option>
+                  <option value="ACCOUNTANT">Accountant</option>
+                  <option value="CLEANER">Cleaner</option>
+                  <option value="SECURITY">Security</option>
+                  <option value="OTHER">Other Employee</option>
+                </select>
+              </div>
+              <div className="col-md-4">
+                <label className="label-athletic">Salary (₹)</label>
+                <input type="number" className="input-athletic" style={{ paddingLeft: 12 }} value={staffForm.salary} onChange={(e) => setStaffForm({ ...staffForm, salary: Number(e.target.value) })} />
+              </div>
+              <div className="col-md-4">
+                <label className="label-athletic">Shift</label>
+                <input type="text" className="input-athletic" style={{ paddingLeft: 12 }} value={staffForm.shift} onChange={(e) => setStaffForm({ ...staffForm, shift: e.target.value })} />
+              </div>
+              <div className="col-12 d-flex justify-content-end gap-2 mt-3">
+                <button type="button" className="btn btn-secondary-sm" onClick={() => setShowStaffModal(false)}>Cancel</button>
+                <button type="submit" className="btn-red">Save Staff</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

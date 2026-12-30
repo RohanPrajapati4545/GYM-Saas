@@ -88,13 +88,23 @@ const AuthLoginModal = ({ isOpen, onClose, onSwitchToRegister }) => {
         token = loginResponse.data.token;
         user = loginResponse.data.user;
       } catch (ownerLoginErr) {
-        // Fallback: Check if credentials belong to a Branch Manager
-        const managerRes = await gymOwnerApi.post('/api/owner/manager-auth/login', {
-          email: email.trim().toLowerCase(),
-          password,
-        });
-        token = managerRes.data.token;
-        user = managerRes.data.user;
+        try {
+          // Fallback 1: Check if credentials belong to a Branch Manager
+          const managerRes = await gymOwnerApi.post('/api/owner/manager-auth/login', {
+            email: email.trim().toLowerCase(),
+            password,
+          });
+          token = managerRes.data.token;
+          user = managerRes.data.user;
+        } catch (managerLoginErr) {
+          // Fallback 2: Check if credentials belong to a Trainer
+          const trainerRes = await gymOwnerApi.post('/api/owner/trainer-auth/login', {
+            email: email.trim().toLowerCase(),
+            password,
+          });
+          token = trainerRes.data.token;
+          user = trainerRes.data.user;
+        }
       }
 
       localStorage.removeItem('isFirstTimeRegistration');
@@ -104,6 +114,11 @@ const AuthLoginModal = ({ isOpen, onClose, onSwitchToRegister }) => {
       if (user?.role === 'BRANCH_MANAGER') {
         onClose();
         navigate('/manager/workspace', { replace: true });
+        return;
+      }
+      if (user?.role === 'TRAINER') {
+        onClose();
+        navigate('/trainer/workspace', { replace: true });
         return;
       }
 

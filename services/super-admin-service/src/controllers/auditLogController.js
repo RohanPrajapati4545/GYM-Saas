@@ -174,8 +174,21 @@ const clearAuditLogs = async (req, res) => {
   }
 };
 
+const createInternalAuditLog = async (req, res) => {
+  try {
+    const entry = await logActivity({
+      ...req.body,
+      ipAddress: req.ip || "127.0.0.1",
+    });
+    return res.status(201).json({ success: true, data: entry });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: "Failed to write audit log" });
+  }
+};
+
 module.exports = {
   logActivity,
   getAuditLogs,
   clearAuditLogs,
+  createInternalAuditLog,
 };

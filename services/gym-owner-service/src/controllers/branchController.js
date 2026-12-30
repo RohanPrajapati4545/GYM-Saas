@@ -1,5 +1,6 @@
 const Branch = require("../models/Branch");
 const BranchManager = require("../models/BranchManager");
+const { emitAuditLog } = require("../services/superAdminAuditClient");
 const Member = require("../models/Member");
 
 const getBranches = async (req, res) => {
@@ -77,6 +78,16 @@ const createBranch = async (req, res) => {
         branchName: branch.name,
       });
     }
+
+    emitAuditLog({
+      action: "OWNER_BRANCH_CREATED",
+      category: "BRANCH",
+      adminEmail: req.user?.email || req.gym?.email,
+      adminName: req.user?.name || req.gym?.name || "Gym Owner",
+      targetEntity: branch.name,
+      targetId: branch._id,
+      details: { gymName: req.gym?.name, city: branch.city },
+    });
 
     return res.status(201).json({
       success: true,
