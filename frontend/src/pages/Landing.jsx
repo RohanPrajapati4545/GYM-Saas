@@ -124,7 +124,7 @@ const Landing = () => {
     if (isAdminAuth || admin || user?.role === 'SUPER_ADMIN') {
       navigate('/backoffice/dashboard', { replace: true });
     } else if (isAuthenticated || user) {
-      navigate('/workspace', { replace: true });
+      navigate(user?.role === 'BRANCH_MANAGER' ? '/manager/workspace' : '/workspace', { replace: true });
     }
   }, [isAuthenticated, isAdminAuth, user, admin, navigate]);
 

@@ -1,5 +1,6 @@
 const jwt = require("jsonwebtoken");
 const Gym = require("../models/Gym");
+const Branch = require("../models/Branch");
 
 const authenticate = async (req, res, next) => {
   try {
@@ -18,12 +19,40 @@ const authenticate = async (req, res, next) => {
   }
 };
 
-// Ensure gym exists for the user or get gym
+// Ensure gym exists for the user or resolve tenant/branch context for BRANCH_MANAGER
 const ensureGymContext = async (req, res, next) => {
   try {
     const userId = req.user.userId || req.user.id;
     if (!userId) {
       return res.status(400).json({ success: false, message: "Invalid user token context" });
+    }
+
+    if (req.user.role === "BRANCH_MANAGER") {
+      if (!req.user.tenantId) {
+        return res.status(403).json({ success: false, message: "Invalid tenant context for Branch Manager" });
+      }
+      if (!req.user.branchId) {
+        return res.status(403).json({
+          success: false,
+          message: "No branch is assigned to your manager account. Please contact your Gym Owner.",
+        });
+      }
+
+      const gym = await Gym.findById(req.user.tenantId);
+      if (!gym) {
+        return res.status(404).json({ success: false, message: "Associated Gym not found" });
+      }
+
+      const branch = await Branch.findOne({ _id: req.user.branchId, gymId: gym._id, isDeleted: false });
+      if (!branch) {
+        return res.status(404).json({ success: false, message: "Assigned branch not found or inactive" });
+      }
+
+      req.gym = gym;
+      req.branch = branch;
+      req.branchId = branch._id;
+      req.isBranchManager = true;
+      return next();
     }
 
     let gym = await Gym.findOne({ ownerId: userId });
@@ -52,6 +81,7 @@ const ensureGymContext = async (req, res, next) => {
     }
 
     req.gym = gym;
+    req.isBranchManager = false;
     next();
   } catch (error) {
     console.error("Gym context error:", error);
@@ -59,7 +89,19 @@ const ensureGymContext = async (req, res, next) => {
   }
 };
 
+// Restrict certain endpoints strictly to GYM_OWNER (not BRANCH_MANAGER)
+const requireOwnerRole = (req, res, next) => {
+  if (req.user?.role === "BRANCH_MANAGER") {
+    return res.status(403).json({
+      success: false,
+      message: "Access denied. Only Gym Owners can perform this action.",
+    });
+  }
+  next();
+};
+
 module.exports = {
   authenticate,
   ensureGymContext,
+  requireOwnerRole,
 };

@@ -5,6 +5,8 @@ const {
   getMembers,
   createMember,
   updateMember,
+  renewMembership,
+  toggleBlockMember,
   deleteMember,
   recordCheckIn,
 } = require("../controllers/memberController");
@@ -15,6 +17,8 @@ router.use(ensureGymContext);
 router.get("/", getMembers);
 router.post("/", createMember);
 router.put("/:id", updateMember);
+router.patch("/:id/renew", renewMembership);
+router.patch("/:id/block", toggleBlockMember);
 router.delete("/:id", deleteMember);
 router.post("/:id/checkin", recordCheckIn);
 

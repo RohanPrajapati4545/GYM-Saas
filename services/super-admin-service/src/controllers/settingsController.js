@@ -1,4 +1,5 @@
 const SiteSettings = require("../models/SiteSettings");
+const { logActivity } = require("./auditLogController");
 
 const getSettings = async (req, res) => {
   try {
@@ -42,6 +43,17 @@ const updateSettings = async (req, res) => {
     }
 
     await settings.save();
+
+    await logActivity({
+      action: "SETTINGS_UPDATED",
+      category: "SETTINGS",
+      adminEmail: req.admin?.email || "admin@gymsaas.com",
+      adminName: req.admin?.name || "Master Super Admin",
+      targetEntity: settings.siteName,
+      targetId: settings._id,
+      details: { updatedFields: Object.keys(req.body) },
+      status: "SUCCESS",
+    });
 
     return res.status(200).json({
       success: true,

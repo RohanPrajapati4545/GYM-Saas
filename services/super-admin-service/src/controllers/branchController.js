@@ -1,7 +1,6 @@
 const Branch = require("../models/Branch");
 const Gym = require("../models/Gym");
-const mongoose = require("mongoose");
-const { recordAudit } = require("./auditLogController");
+const { logActivity } = require("./auditLogController");
 
 const getBranches = async (req, res) => {
   try {
@@ -26,7 +25,7 @@ const getBranches = async (req, res) => {
     const skip = (pageNum - 1) * pageSize;
 
     const [branches, total] = await Promise.all([
-      Branch.find(query).populate("gymId", "name email status").sort(sort).skip(skip).limit(pageSize),
+      Branch.find(query).populate("gymId", "name email status city").sort(sort).skip(skip).limit(pageSize),
       Branch.countDocuments(query),
     ]);
 
@@ -41,14 +40,13 @@ const getBranches = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error("Get branches error:", error);
     return res.status(500).json({ message: "Failed to fetch branches" });
   }
 };
 
 const getBranchById = async (req, res) => {
   try {
-    const branch = await Branch.findOne({ _id: req.params.id, isDeleted: false }).populate("gymId", "name email");
+    const branch = await Branch.findOne({ _id: req.params.id, isDeleted: false }).populate("gymId", "name email status city");
     if (!branch) {
       return res.status(404).json({ message: "Branch not found" });
     }
@@ -60,59 +58,68 @@ const getBranchById = async (req, res) => {
 
 const createBranch = async (req, res) => {
   try {
-    const {
-      gymId,
-      gymName,
-      name,
-      managerId,
-      email,
-      phone,
-      address,
-      city,
-      state,
-      status,
-      openingTime,
-      closingTime,
-      capacity,
-    } = req.body;
+    const { gymId, name, managerId, email, phone, address, city, state, status, openingTime, closingTime, customGymName } = req.body;
 
     if (!name || !name.trim()) {
-      return res.status(400).json({ message: "Branch name is required" });
+      return res.status(400).json({ message: "Branch facility name is required" });
     }
 
-    // Dynamic Gym Linking: Find by ID, name, or auto-create if not exists
     let targetGym = null;
 
-    if (gymId && mongoose.Types.ObjectId.isValid(gymId)) {
+    // 1. If explicit gymId passed
+    if (gymId && gymId !== "ALL" && gymId !== "NEW" && gymId.match(/^[0-9a-fA-F]{24}$/)) {
       targetGym = await Gym.findOne({ _id: gymId, isDeleted: false });
     }
 
-    if (!targetGym && (gymName || gymId)) {
-      const lookupName = gymName || gymId;
-      targetGym = await Gym.findOne({
-        name: new RegExp(`^${lookupName.trim()}$`, "i"),
-        isDeleted: false,
+    // 2. If user selected to create a new gym alongside the branch
+    if (!targetGym && customGymName && customGymName.trim()) {
+      targetGym = new Gym({
+        name: customGymName.trim(),
+        email: email || `franchise_${Date.now()}@gymsaas.com`,
+        phone: phone || "",
+        city: city || "Mumbai",
+        status: "ACTIVE",
+      });
+      await targetGym.save();
+
+      await logActivity({
+        action: "GYM_AUTO_CREATED",
+        category: "GYM",
+        adminEmail: req.admin?.email || "admin@gymsaas.com",
+        adminName: req.admin?.name || "Master Super Admin",
+        targetEntity: targetGym.name,
+        targetId: targetGym._id,
+        details: { source: "Branch Quick Integration", gymId: targetGym._id },
+        status: "SUCCESS",
       });
     }
 
-    // If still no gym exists in system, dynamically provision the parent gym franchise
+    // 3. Fallback to existing first active gym
     if (!targetGym) {
-      const defaultGymName = (gymName && gymName.trim()) || "Ro-Fitness Franchise";
-      targetGym = await Gym.create({
-        name: defaultGymName,
-        email: email ? email.trim().toLowerCase() : "contact@ro-fitness.com",
-        phone: phone || "+91 98765 43210",
-        address: address || "Main Corporate Avenue",
+      targetGym = await Gym.findOne({ isDeleted: false });
+    }
+
+    // 4. Auto-generate primary gym if platform has 0 gyms yet
+    if (!targetGym) {
+      targetGym = new Gym({
+        name: "Ro-Fitness Flagship Hub",
+        email: "rofitness.master@gymsaas.com",
+        phone: "+91 98765 43210",
         city: city || "Mumbai",
         state: state || "Maharashtra",
         status: "ACTIVE",
       });
-      await recordAudit(req, {
-        action: "AUTO_CREATE_GYM",
-        module: "GYMS",
-        target: targetGym.name,
+      await targetGym.save();
+
+      await logActivity({
+        action: "FLAGSHIP_GYM_PROVISIONED",
+        category: "GYM",
+        adminEmail: req.admin?.email || "admin@gymsaas.com",
+        adminName: req.admin?.name || "Master Super Admin",
+        targetEntity: targetGym.name,
         targetId: targetGym._id,
-        details: { reason: "Auto-provisioned during dynamic branch registration" },
+        details: { reason: "Primary tenant provisioned during branch setup" },
+        status: "SUCCESS",
       });
     }
 
@@ -120,36 +127,41 @@ const createBranch = async (req, res) => {
       gymId: targetGym._id,
       name: name.trim(),
       managerId: managerId || null,
-      email: email ? email.trim().toLowerCase() : targetGym.email || "",
-      phone: phone || targetGym.phone || "",
+      email: email ? email.trim().toLowerCase() : "",
+      phone: phone || "",
       address: address || "",
-      city: city || "Mumbai",
-      state: state || "Maharashtra",
+      city: city || targetGym.city || "",
+      state: state || targetGym.state || "",
       status: status || "ACTIVE",
       openingTime: openingTime || "06:00 AM",
       closingTime: closingTime || "10:00 PM",
-      capacity: capacity ? Number(capacity) : 300,
     });
 
     await branch.save();
-    await branch.populate("gymId", "name email status");
 
-    await recordAudit(req, {
-      action: "CREATE_BRANCH",
-      module: "BRANCHES",
-      target: branch.name,
+    const populatedBranch = await Branch.findById(branch._id).populate("gymId", "name email status city");
+
+    // Dynamic Audit Log entry
+    await logActivity({
+      action: "BRANCH_CREATED",
+      category: "BRANCH",
+      adminEmail: req.admin?.email || "admin@gymsaas.com",
+      adminName: req.admin?.name || "Master Super Admin",
+      targetEntity: branch.name,
       targetId: branch._id,
       details: {
         gymName: targetGym.name,
+        gymId: targetGym._id,
         city: branch.city,
         status: branch.status,
       },
+      status: "SUCCESS",
     });
 
     return res.status(201).json({
       success: true,
-      message: "Branch created successfully",
-      data: branch,
+      message: "Branch facility created and dynamically integrated successfully",
+      data: populatedBranch,
     });
   } catch (error) {
     console.error("Create branch error:", error);
@@ -163,18 +175,21 @@ const updateBranch = async (req, res) => {
       { _id: req.params.id, isDeleted: false },
       req.body,
       { new: true, runValidators: true }
-    ).populate("gymId", "name email");
+    ).populate("gymId", "name email status city");
 
     if (!branch) {
       return res.status(404).json({ message: "Branch not found" });
     }
 
-    await recordAudit(req, {
-      action: "UPDATE_BRANCH",
-      module: "BRANCHES",
-      target: branch.name,
+    await logActivity({
+      action: "BRANCH_UPDATED",
+      category: "BRANCH",
+      adminEmail: req.admin?.email || "admin@gymsaas.com",
+      adminName: req.admin?.name || "Master Super Admin",
+      targetEntity: branch.name,
       targetId: branch._id,
-      details: req.body,
+      details: { updatedFields: Object.keys(req.body) },
+      status: "SUCCESS",
     });
 
     return res.status(200).json({
@@ -198,18 +213,21 @@ const updateBranchStatus = async (req, res) => {
       { _id: req.params.id, isDeleted: false },
       { status },
       { new: true }
-    ).populate("gymId", "name email");
+    ).populate("gymId", "name email status city");
 
     if (!branch) {
       return res.status(404).json({ message: "Branch not found" });
     }
 
-    await recordAudit(req, {
-      action: "UPDATE_BRANCH_STATUS",
-      module: "BRANCHES",
-      target: branch.name,
+    await logActivity({
+      action: "BRANCH_STATUS_TOGGLED",
+      category: "BRANCH",
+      adminEmail: req.admin?.email || "admin@gymsaas.com",
+      adminName: req.admin?.name || "Master Super Admin",
+      targetEntity: branch.name,
       targetId: branch._id,
       details: { newStatus: status },
+      status: "SUCCESS",
     });
 
     return res.status(200).json({
@@ -234,11 +252,14 @@ const deleteBranch = async (req, res) => {
       return res.status(404).json({ message: "Branch not found" });
     }
 
-    await recordAudit(req, {
-      action: "DELETE_BRANCH",
-      module: "BRANCHES",
-      target: branch.name,
+    await logActivity({
+      action: "BRANCH_DELETED",
+      category: "BRANCH",
+      adminEmail: req.admin?.email || "admin@gymsaas.com",
+      adminName: req.admin?.name || "Master Super Admin",
+      targetEntity: branch.name,
       targetId: branch._id,
+      details: { deletedAt: new Date().toISOString() },
       status: "WARNING",
     });
 

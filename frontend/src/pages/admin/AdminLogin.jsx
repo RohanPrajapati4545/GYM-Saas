@@ -108,8 +108,7 @@ const AdminLogin = () => {
           // continue
         }
 
-        const hasPlan = Boolean(localStorage.getItem('gymSelectedPlan'));
-        navigate(hasPlan ? '/workspace' : '/select-plan', { replace: true });
+        navigate('/workspace', { replace: true });
       }
     } catch (err) {
       const errorMessage =

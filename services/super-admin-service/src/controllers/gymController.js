@@ -1,6 +1,6 @@
 const Gym = require("../models/Gym");
 const Branch = require("../models/Branch");
-const { recordAudit } = require("./auditLogController");
+const { logActivity } = require("./auditLogController");
 
 const getGyms = async (req, res) => {
   try {
@@ -97,12 +97,15 @@ const createGym = async (req, res) => {
 
     await gym.save();
 
-    await recordAudit(req, {
-      action: "CREATE_GYM",
-      module: "GYMS",
-      target: gym.name,
+    await logActivity({
+      action: "GYM_CREATED",
+      category: "GYM",
+      adminEmail: req.admin?.email || "admin@gymsaas.com",
+      adminName: req.admin?.name || "Master Super Admin",
+      targetEntity: gym.name,
       targetId: gym._id,
-      details: { email: gym.email, city: gym.city },
+      details: { email: gym.email, city: gym.city, status: gym.status },
+      status: "SUCCESS",
     });
 
     return res.status(201).json({
@@ -127,12 +130,15 @@ const updateGym = async (req, res) => {
       return res.status(404).json({ message: "Gym not found" });
     }
 
-    await recordAudit(req, {
-      action: "UPDATE_GYM_STATUS",
-      module: "GYMS",
-      target: gym.name,
+    await logActivity({
+      action: "GYM_UPDATED",
+      category: "GYM",
+      adminEmail: req.admin?.email || "admin@gymsaas.com",
+      adminName: req.admin?.name || "Master Super Admin",
+      targetEntity: gym.name,
       targetId: gym._id,
-      details: { newStatus: status },
+      details: { updatedFields: Object.keys(req.body) },
+      status: "SUCCESS",
     });
 
     return res.status(200).json({
@@ -162,12 +168,15 @@ const updateGymStatus = async (req, res) => {
       return res.status(404).json({ message: "Gym not found" });
     }
 
-    await recordAudit(req, {
-      action: "UPDATE_GYM_STATUS",
-      module: "GYMS",
-      target: gym.name,
+    await logActivity({
+      action: "GYM_UPDATED",
+      category: "GYM",
+      adminEmail: req.admin?.email || "admin@gymsaas.com",
+      adminName: req.admin?.name || "Master Super Admin",
+      targetEntity: gym.name,
       targetId: gym._id,
-      details: { newStatus: status },
+      details: { updatedFields: Object.keys(req.body) },
+      status: "SUCCESS",
     });
 
     return res.status(200).json({
@@ -194,11 +203,14 @@ const deleteGym = async (req, res) => {
 
     await Branch.updateMany({ gymId: gym._id }, { isDeleted: true, status: "INACTIVE" });
 
-    await recordAudit(req, {
-      action: "DELETE_GYM",
-      module: "GYMS",
-      target: gym.name,
+    await logActivity({
+      action: "GYM_DELETED",
+      category: "GYM",
+      adminEmail: req.admin?.email || "admin@gymsaas.com",
+      adminName: req.admin?.name || "Master Super Admin",
+      targetEntity: gym.name,
       targetId: gym._id,
+      details: { deletedAt: new Date().toISOString() },
       status: "WARNING",
     });
 

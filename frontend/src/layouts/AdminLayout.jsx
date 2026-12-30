@@ -12,11 +12,11 @@ import {
   MessageSquare,
   Globe,
   Settings,
+  ScrollText,
   LogOut,
   Menu,
   X,
   ShieldCheck,
-  ShieldAlert,
   Bell,
   Search,
 } from 'lucide-react';
@@ -43,6 +43,15 @@ const AdminLayout = () => {
     }).then((result) => {
       if (result.isConfirmed) {
         dispatch(clearAdminAuth());
+        Swal.fire({
+          title: 'Logged Out',
+          text: 'Super Admin logged out successfully.',
+          icon: 'success',
+          timer: 1000,
+          showConfirmButton: false,
+          background: '#10141d',
+          color: '#ffffff',
+        });
         navigate('/', { replace: true });
       }
     });
@@ -55,9 +64,9 @@ const AdminLayout = () => {
     { to: '/backoffice/users', label: 'Platform Users', icon: Users },
     { to: '/backoffice/plans', label: 'Plans & Pricing', icon: CreditCard },
     { to: '/backoffice/inquiries', label: 'Inquiries & CRM', icon: MessageSquare },
-    { to: '/backoffice/audit-logs', label: 'Audit Logs', icon: ShieldAlert },
     { to: '/backoffice/cms/landing', label: 'Landing Page CMS', icon: Globe },
     { to: '/backoffice/settings', label: 'Site Settings', icon: Settings },
+    { to: '/backoffice/audit-logs', label: 'Audit Logs', icon: ScrollText },
   ];
 
   return (
@@ -175,6 +184,16 @@ const AdminLayout = () => {
                 <span className="text-muted" style={{ fontSize: '0.7rem' }}>{admin?.email || 'admin@gymsaas.com'}</span>
               </div>
             </div>
+
+            <button
+              onClick={handleLogout}
+              className="btn btn-outline-danger btn-sm d-flex align-items-center gap-1 px-3"
+              style={{ borderRadius: '6px' }}
+              title="Logout from Backoffice"
+            >
+              <LogOut size={14} />
+              <span>Logout</span>
+            </button>
           </div>
         </header>
 

@@ -13,8 +13,8 @@ const planRoutes = require("./routes/planRoutes");
 const cmsRoutes = require("./routes/cmsRoutes");
 const settingsRoutes = require("./routes/settingsRoutes");
 const inquiryRoutes = require("./routes/inquiryRoutes");
-const publicRoutes = require("./routes/publicRoutes");
 const auditLogRoutes = require("./routes/auditLogRoutes");
+const publicRoutes = require("./routes/publicRoutes");
 
 const app = express();
 

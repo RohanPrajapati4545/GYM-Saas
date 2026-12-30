@@ -1,6 +1,6 @@
 const express = require("express");
 const router = express.Router();
-const { authenticate, ensureGymContext } = require("../middleware/auth");
+const { authenticate, ensureGymContext, requireOwnerRole } = require("../middleware/auth");
 const {
   getBranches,
   createBranch,
@@ -12,8 +12,8 @@ router.use(authenticate);
 router.use(ensureGymContext);
 
 router.get("/", getBranches);
-router.post("/", createBranch);
-router.put("/:id", updateBranch);
-router.delete("/:id", deleteBranch);
+router.post("/", requireOwnerRole, createBranch);
+router.put("/:id", requireOwnerRole, updateBranch);
+router.delete("/:id", requireOwnerRole, deleteBranch);
 
 module.exports = router;

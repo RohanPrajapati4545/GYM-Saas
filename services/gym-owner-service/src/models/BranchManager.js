@@ -16,7 +16,7 @@ const branchManagerSchema = new mongoose.Schema(
     },
     branchName: {
       type: String,
-      default: "All Branches",
+      default: "Unassigned",
     },
     name: {
       type: String,

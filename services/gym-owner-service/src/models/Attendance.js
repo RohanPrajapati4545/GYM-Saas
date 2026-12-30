@@ -31,6 +31,10 @@ const attendanceSchema = new mongoose.Schema(
       type: Date,
       default: Date.now,
     },
+    checkOutTime: {
+      type: Date,
+      default: null,
+    },
     type: {
       type: String,
       enum: ["RFID_GATE", "MANUAL", "APP_QR"],

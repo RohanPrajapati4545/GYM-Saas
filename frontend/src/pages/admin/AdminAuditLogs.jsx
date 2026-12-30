@@ -1,53 +1,61 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import adminApi from '../../services/adminApi';
 import {
-  ShieldAlert,
+  ScrollText,
   Search,
   Filter,
   RefreshCw,
-  Clock,
-  User,
-  ShieldCheck,
-  AlertTriangle,
+  Trash2,
+  Download,
+  Eye,
   CheckCircle2,
-  FileText,
+  AlertTriangle,
+  XCircle,
+  Info,
+  ShieldAlert,
   Activity,
   Calendar,
-  Eye,
   X,
-  Terminal,
+  User,
+  Clock,
+  Layers,
+  ArrowUpRight,
 } from 'lucide-react';
 import Swal from 'sweetalert2';
+
+const CATEGORIES = [
+  'ALL',
+  'BRANCH',
+  'GYM',
+  'USER',
+  'PLAN',
+  'SETTINGS',
+  'CMS',
+  'AUTH',
+  'SECURITY',
+  'SYSTEM',
+];
+
+const STATUSES = ['ALL', 'SUCCESS', 'WARNING', 'FAILED', 'INFO'];
 
 const AdminAuditLogs = () => {
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [stats, setStats] = useState({ totalEvents: 0, totalToday: 0, securityAlerts: 0 });
   const [search, setSearch] = useState('');
-  const [moduleFilter, setModuleFilter] = useState('ALL');
-  const [statusFilter, setStatusFilter] = useState('ALL');
-  const [stats, setStats] = useState({
-    totalLogs: 0,
-    totalActions: 0,
-    totalSecurity: 0,
-    modules: [],
-  });
-  const [pagination, setPagination] = useState({
-    page: 1,
-    limit: 15,
-    total: 0,
-    totalPages: 1,
-  });
-
+  const [category, setCategory] = useState('ALL');
+  const [status, setStatus] = useState('ALL');
+  const [pagination, setPagination] = useState({ page: 1, limit: 15, total: 0, totalPages: 1 });
   const [selectedLog, setSelectedLog] = useState(null);
 
-  const fetchAuditLogs = useCallback(async () => {
+  const fetchLogs = useCallback(async () => {
     setLoading(true);
     try {
       const response = await adminApi.get('/api/admin/audit-logs', {
         params: {
           search,
-          module: moduleFilter !== 'ALL' ? moduleFilter : undefined,
-          status: statusFilter !== 'ALL' ? statusFilter : undefined,
+          category,
+          status,
           page: pagination.page,
           limit: pagination.limit,
         },
@@ -64,79 +72,109 @@ const AdminAuditLogs = () => {
       }
     } catch (error) {
       console.error('Failed to fetch audit logs:', error);
-      // Fallback local mock in case microservice is re-connecting
-      if (logs.length === 0) {
-        setLogs([
-          {
-            _id: 'seed_1',
-            action: 'LOGIN_SUPER_ADMIN',
-            module: 'AUTH',
-            target: 'Backoffice Portal',
-            adminName: 'Master Super Admin',
-            adminEmail: 'admin@gymsaas.com',
-            status: 'SUCCESS',
-            ipAddress: '127.0.0.1',
-            details: { authMethod: 'Master Password', platform: 'Windows Node' },
-            createdAt: new Date().toISOString(),
-          },
-          {
-            _id: 'seed_2',
-            action: 'CREATE_BRANCH',
-            module: 'BRANCHES',
-            target: 'Downtown Mumbai Hub',
-            adminName: 'Master Super Admin',
-            adminEmail: 'admin@gymsaas.com',
-            status: 'SUCCESS',
-            ipAddress: '127.0.0.1',
-            details: { city: 'Mumbai', capacity: 500 },
-            createdAt: new Date(Date.now() - 1200000).toISOString(),
-          },
-        ]);
-      }
     } finally {
       setLoading(false);
     }
-  }, [search, moduleFilter, statusFilter, pagination.page, pagination.limit]);
+  }, [search, category, status, pagination.page, pagination.limit]);
 
   useEffect(() => {
-    fetchAuditLogs();
-  }, [fetchAuditLogs]);
+    fetchLogs();
+  }, [fetchLogs]);
 
-  const getActionBadgeClass = (action) => {
-    if (!action) return 'badge-secondary';
-    const a = action.toUpperCase();
-    if (a.includes('DELETE') || a.includes('SUSPEND') || a.includes('FAIL')) return 'badge-danger';
-    if (a.includes('CREATE') || a.includes('REGISTER') || a.includes('INIT')) return 'badge-success';
-    if (a.includes('UPDATE') || a.includes('EDIT') || a.includes('CONFIG')) return 'badge-warning';
-    if (a.includes('LOGIN') || a.includes('AUTH')) return 'badge-info';
-    return 'badge-secondary';
+  const handlePurge = () => {
+    Swal.fire({
+      title: 'Purge Audit Logs?',
+      text: 'This will permanently archive and clear historical audit trail logs.',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#ff2a2a',
+      cancelButtonColor: '#1e2433',
+      confirmButtonText: 'Yes, Purge Logs',
+      cancelButtonText: 'Cancel',
+      background: '#10141d',
+      color: '#ffffff',
+    }).then(async (result) => {
+      if (result.isConfirmed) {
+        try {
+          await adminApi.delete('/api/admin/audit-logs/purge');
+          Swal.fire({
+            title: 'Purged',
+            text: 'Audit logs cleared successfully.',
+            icon: 'success',
+            timer: 1500,
+            showConfirmButton: false,
+            background: '#10141d',
+            color: '#fff',
+          });
+          fetchLogs();
+        } catch (err) {
+          Swal.fire({
+            title: 'Error',
+            text: 'Failed to purge audit logs.',
+            icon: 'error',
+            background: '#10141d',
+            color: '#fff',
+          });
+        }
+      }
+    });
   };
 
-  const getModuleBadge = (mod) => {
-    const colors = {
-      BRANCHES: '#3b82f6',
-      GYMS: '#ef4444',
-      PLANS: '#10b981',
-      USERS: '#8b5cf6',
-      SETTINGS: '#f59e0b',
-      AUTH: '#06b6d4',
-      SYSTEM: '#6b7280',
-    };
-    return (
-      <span
-        className="badge"
-        style={{
-          backgroundColor: `${colors[mod] || '#6b7280'}22`,
-          color: colors[mod] || '#fff',
-          border: `1px solid ${colors[mod] || '#6b7280'}44`,
-          fontSize: '0.72rem',
-          padding: '4px 8px',
-          fontWeight: 600,
-        }}
-      >
-        {mod}
-      </span>
-    );
+  const handleExportJSON = () => {
+    const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(logs, null, 2));
+    const downloadAnchor = document.createElement('a');
+    downloadAnchor.setAttribute('href', dataStr);
+    downloadAnchor.setAttribute('download', `audit_logs_${new Date().toISOString().slice(0, 10)}.json`);
+    document.body.appendChild(downloadAnchor);
+    downloadAnchor.click();
+    downloadAnchor.remove();
+  };
+
+  const getStatusBadge = (s) => {
+    switch (s) {
+      case 'SUCCESS':
+        return (
+          <span className="badge bg-success bg-opacity-25 text-success border border-success border-opacity-25 d-inline-flex align-items-center gap-1">
+            <CheckCircle2 size={12} /> SUCCESS
+          </span>
+        );
+      case 'WARNING':
+        return (
+          <span className="badge bg-warning bg-opacity-25 text-warning border border-warning border-opacity-25 d-inline-flex align-items-center gap-1">
+            <AlertTriangle size={12} /> WARNING
+          </span>
+        );
+      case 'FAILED':
+        return (
+          <span className="badge bg-danger bg-opacity-25 text-danger border border-danger border-opacity-25 d-inline-flex align-items-center gap-1">
+            <XCircle size={12} /> FAILED
+          </span>
+        );
+      default:
+        return (
+          <span className="badge bg-info bg-opacity-25 text-info border border-info border-opacity-25 d-inline-flex align-items-center gap-1">
+            <Info size={12} /> {s || 'INFO'}
+          </span>
+        );
+    }
+  };
+
+  const getCategoryColor = (cat) => {
+    switch (cat) {
+      case 'BRANCH':
+        return '#06b6d4';
+      case 'GYM':
+        return '#8b5cf6';
+      case 'USER':
+        return '#3b82f6';
+      case 'PLAN':
+        return '#10b981';
+      case 'SECURITY':
+      case 'AUTH':
+        return '#ef4444';
+      default:
+        return '#e2e8f0';
+    }
   };
 
   return (
@@ -144,67 +182,94 @@ const AdminAuditLogs = () => {
       {/* Header */}
       <div className="d-flex flex-column flex-md-row align-items-md-center justify-content-between mb-4 gap-3">
         <div>
+          <div className="d-flex align-items-center gap-2 mb-1">
+            <span className="badge badge-red text-uppercase" style={{ letterSpacing: '0.08em' }}>
+              SECURITY & COMPLIANCE
+            </span>
+            <span className="text-secondary small">• Master Audit Trail</span>
+          </div>
           <h2 className="fw-bold m-0 font-hero" style={{ fontSize: '2.4rem' }}>
-            SECURITY & <span className="text-red">AUDIT LOGS</span>
+            BACKOFFICE <span className="text-red">AUDIT LOGS</span>
           </h2>
           <p className="text-muted m-0" style={{ fontSize: '0.9rem' }}>
-            Immutable administrative records, multi-tenant operations, and security traces
+            Real-time administrative operations, entity lifecycle events, and security access telemetry
           </p>
         </div>
-        <div className="d-flex gap-2">
-          <button onClick={fetchAuditLogs} className="btn-secondary-sm d-flex align-items-center gap-2">
+
+        <div className="d-flex align-items-center gap-2 flex-wrap">
+          <button
+            onClick={fetchLogs}
+            className="btn btn-outline-secondary text-white btn-sm d-flex align-items-center gap-1 border-dark"
+            title="Refresh logs"
+          >
             <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-            <span>Sync Logs</span>
+            <span>Sync</span>
+          </button>
+          <button
+            onClick={handleExportJSON}
+            className="btn btn-secondary-sm d-flex align-items-center gap-1"
+            title="Export logs as JSON"
+          >
+            <Download size={14} />
+            <span>Export</span>
+          </button>
+          <button
+            onClick={handlePurge}
+            className="btn btn-outline-danger btn-sm d-flex align-items-center gap-1"
+            title="Purge audit logs"
+          >
+            <Trash2 size={14} />
+            <span>Purge</span>
           </button>
         </div>
       </div>
 
-      {/* KPI Stats */}
+      {/* KPI Stats Bar */}
       <div className="row g-3 mb-4">
         <div className="col-12 col-sm-6 col-lg-3">
-          <div className="content-card p-3 d-flex align-items-center gap-3">
-            <div className="rounded p-3 text-white" style={{ backgroundColor: 'rgba(255,42,42,0.12)', border: '1px solid rgba(255,42,42,0.25)' }}>
-              <Activity size={24} color="#ff2a2a" />
-            </div>
+          <div className="content-card p-3 d-flex align-items-center justify-content-between">
             <div>
-              <p className="text-muted m-0 small text-uppercase fw-semibold" style={{ letterSpacing: '0.05em' }}>Total Events</p>
-              <h3 className="fw-bold m-0 text-white">{stats.totalLogs || pagination.total || logs.length}</h3>
+              <p className="text-secondary small m-0 text-uppercase fw-bold" style={{ fontSize: '0.72rem' }}>Total Audit Events</p>
+              <h3 className="text-white fw-bold m-0 mt-1">{stats.totalEvents}</h3>
+            </div>
+            <div className="p-2 rounded bg-danger bg-opacity-10 text-danger">
+              <ScrollText size={24} />
             </div>
           </div>
         </div>
 
         <div className="col-12 col-sm-6 col-lg-3">
-          <div className="content-card p-3 d-flex align-items-center gap-3">
-            <div className="rounded p-3 text-white" style={{ backgroundColor: 'rgba(6,182,212,0.12)', border: '1px solid rgba(6,182,212,0.25)' }}>
-              <ShieldCheck size={24} color="#06b6d4" />
-            </div>
+          <div className="content-card p-3 d-flex align-items-center justify-content-between">
             <div>
-              <p className="text-muted m-0 small text-uppercase fw-semibold" style={{ letterSpacing: '0.05em' }}>Security Logins</p>
-              <h3 className="fw-bold m-0 text-white">{stats.totalSecurity || logs.filter(l => l.module === 'AUTH').length || 1}</h3>
+              <p className="text-secondary small m-0 text-uppercase fw-bold" style={{ fontSize: '0.72rem' }}>Events Logged Today</p>
+              <h3 className="text-white fw-bold m-0 mt-1">{stats.totalToday}</h3>
+            </div>
+            <div className="p-2 rounded bg-info bg-opacity-10 text-info">
+              <Activity size={24} />
             </div>
           </div>
         </div>
 
         <div className="col-12 col-sm-6 col-lg-3">
-          <div className="content-card p-3 d-flex align-items-center gap-3">
-            <div className="rounded p-3 text-white" style={{ backgroundColor: 'rgba(16,185,129,0.12)', border: '1px solid rgba(16,185,129,0.25)' }}>
-              <CheckCircle2 size={24} color="#10b981" />
-            </div>
+          <div className="content-card p-3 d-flex align-items-center justify-content-between">
             <div>
-              <p className="text-muted m-0 small text-uppercase fw-semibold" style={{ letterSpacing: '0.05em' }}>Success Rate</p>
-              <h3 className="fw-bold m-0 text-white">100%</h3>
+              <p className="text-secondary small m-0 text-uppercase fw-bold" style={{ fontSize: '0.72rem' }}>Security Warnings</p>
+              <h3 className="text-white fw-bold m-0 mt-1">{stats.securityAlerts}</h3>
+            </div>
+            <div className="p-2 rounded bg-warning bg-opacity-10 text-warning">
+              <ShieldAlert size={24} />
             </div>
           </div>
         </div>
 
         <div className="col-12 col-sm-6 col-lg-3">
-          <div className="content-card p-3 d-flex align-items-center gap-3">
-            <div className="rounded p-3 text-white" style={{ backgroundColor: 'rgba(139,92,246,0.12)', border: '1px solid rgba(139,92,246,0.25)' }}>
-              <Terminal size={24} color="#8b5cf6" />
-            </div>
+          <div className="content-card p-3 d-flex align-items-center justify-content-between">
             <div>
-              <p className="text-muted m-0 small text-uppercase fw-semibold" style={{ letterSpacing: '0.05em' }}>Active Modules</p>
-              <h3 className="fw-bold m-0 text-white">{stats.modules?.length || 6} Systems</h3>
+              <p className="text-secondary small m-0 text-uppercase fw-bold" style={{ fontSize: '0.72rem' }}>Cluster Status</p>
+              <h3 className="text-success fw-bold m-0 mt-1" style={{ fontSize: '1.2rem' }}>PROTECTED</h3>
+            </div>
+            <div className="p-2 rounded bg-success bg-opacity-10 text-success">
+              <CheckCircle2 size={24} />
             </div>
           </div>
         </div>
@@ -213,62 +278,60 @@ const AdminAuditLogs = () => {
       {/* Filter and Search Bar */}
       <div className="content-card mb-4 p-3">
         <div className="row g-3">
-          <div className="col-12 col-md-6">
+          <div className="col-12 col-md-5">
             <div className="input-athletic-wrapper">
               <Search className="input-icon-athletic" size={16} />
               <input
                 type="text"
                 className="input-athletic"
-                placeholder="Search audit trail by action, admin, target, IP..."
+                placeholder="Search action, administrator, target entity..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
             </div>
           </div>
 
-          <div className="col-6 col-md-3">
+          <div className="col-12 col-sm-6 col-md-4">
             <select
               className="input-athletic"
-              value={moduleFilter}
-              onChange={(e) => setModuleFilter(e.target.value)}
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
             >
-              <option value="ALL">All Modules</option>
-              <option value="BRANCHES">Branches</option>
-              <option value="GYMS">Gym Franchises</option>
-              <option value="PLANS">Subscription Plans</option>
-              <option value="USERS">Users</option>
-              <option value="SETTINGS">Platform Settings</option>
-              <option value="AUTH">Authentication</option>
-              <option value="SYSTEM">System</option>
+              {CATEGORIES.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat === 'ALL' ? 'All Event Categories' : `Category: ${cat}`}
+                </option>
+              ))}
             </select>
           </div>
 
-          <div className="col-6 col-md-3">
+          <div className="col-12 col-sm-6 col-md-3">
             <select
               className="input-athletic"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
+              value={status}
+              onChange={(e) => setStatus(e.target.value)}
             >
-              <option value="ALL">All Statuses</option>
-              <option value="SUCCESS">Success Only</option>
-              <option value="WARNING">Warnings</option>
-              <option value="FAILED">Failures</option>
+              {STATUSES.map((st) => (
+                <option key={st} value={st}>
+                  {st === 'ALL' ? 'All Status Levels' : `Status: ${st}`}
+                </option>
+              ))}
             </select>
           </div>
         </div>
       </div>
 
-      {/* Main Table */}
-      <div className="content-card p-4">
+      {/* Audit Log Table */}
+      <div className="content-card">
         {loading ? (
-          <div className="text-center py-5">
-            <div className="spinner-glow mb-3"></div>
-            <p className="text-muted small text-uppercase">Loading audit logs...</p>
+          <div className="d-flex justify-content-center p-5">
+            <div className="spinner-border text-danger" role="status"></div>
           </div>
         ) : logs.length === 0 ? (
           <div className="text-center py-5 text-muted">
-            <FileText size={40} className="mb-2 opacity-25" />
-            <p className="m-0">No audit logs matching query.</p>
+            <ScrollText size={48} className="mb-3 opacity-50" />
+            <h5>No Audit Records Found</h5>
+            <p className="small">Try adjusting search parameters or filter criteria.</p>
           </div>
         ) : (
           <>
@@ -278,82 +341,103 @@ const AdminAuditLogs = () => {
                   <tr>
                     <th>Timestamp</th>
                     <th>Action</th>
-                    <th>Module</th>
-                    <th>Target / Resource</th>
-                    <th>Administrator</th>
-                    <th>IP Address</th>
+                    <th>Category</th>
+                    <th>Operator</th>
+                    <th>Target Entity</th>
                     <th>Status</th>
-                    <th className="text-end">Inspect</th>
+                    <th className="text-end">Details</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {logs.map((log) => (
-                    <tr key={log._id}>
-                      <td className="text-muted small" style={{ whiteSpace: 'nowrap' }}>
-                        <div className="d-flex align-items-center gap-1">
-                          <Clock size={13} className="text-secondary" />
-                          <span>{new Date(log.createdAt).toLocaleString()}</span>
-                        </div>
-                      </td>
-                      <td>
-                        <span className={`badge ${getActionBadgeClass(log.action)}`}>
-                          {log.action}
-                        </span>
-                      </td>
-                      <td>{getModuleBadge(log.module)}</td>
-                      <td className="text-white fw-bold">
-                        {log.target || '—'}
-                      </td>
-                      <td>
-                        <div className="d-flex align-items-center gap-2">
-                          <div
-                            className="rounded-circle d-flex align-items-center justify-content-center text-white fw-bold"
-                            style={{ width: '24px', height: '24px', backgroundColor: '#ff2a2a', fontSize: '0.65rem' }}
+                  {logs.map((log) => {
+                    const dateObj = new Date(log.createdAt || Date.now());
+                    const timeStr = dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                    const dateStr = dateObj.toLocaleDateString();
+
+                    return (
+                      <tr key={log._id}>
+                        <td style={{ whiteSpace: 'nowrap' }}>
+                          <div className="text-white fw-bold" style={{ fontSize: '0.86rem' }}>{timeStr}</div>
+                          <small className="text-muted" style={{ fontSize: '0.74rem' }}>{dateStr}</small>
+                        </td>
+
+                        <td>
+                          <span
+                            className="badge text-white fw-bold"
+                            style={{
+                              backgroundColor: 'rgba(255, 255, 255, 0.08)',
+                              border: '1px solid rgba(255, 255, 255, 0.12)',
+                              fontSize: '0.78rem',
+                              letterSpacing: '0.04em',
+                            }}
                           >
-                            {log.adminName ? log.adminName[0].toUpperCase() : 'A'}
+                            {log.action}
+                          </span>
+                        </td>
+
+                        <td>
+                          <span
+                            className="badge"
+                            style={{
+                              color: getCategoryColor(log.category),
+                              backgroundColor: 'rgba(255, 255, 255, 0.04)',
+                              border: `1px solid ${getCategoryColor(log.category)}40`,
+                              fontSize: '0.72rem',
+                            }}
+                          >
+                            {log.category}
+                          </span>
+                        </td>
+
+                        <td>
+                          <div className="d-flex align-items-center gap-2">
+                            <div
+                              className="rounded-circle d-flex align-items-center justify-content-center text-white fw-bold"
+                              style={{ width: '24px', height: '24px', backgroundColor: '#ff2a2a', fontSize: '0.65rem' }}
+                            >
+                              {log.adminName ? log.adminName[0].toUpperCase() : 'A'}
+                            </div>
+                            <div>
+                              <div className="text-white" style={{ fontSize: '0.84rem' }}>{log.adminName || 'Admin'}</div>
+                              <small className="text-muted" style={{ fontSize: '0.72rem' }}>{log.adminEmail}</small>
+                            </div>
                           </div>
-                          <div className="d-flex flex-column" style={{ lineHeight: 1.2 }}>
-                            <span className="text-white small fw-semibold">{log.adminName || 'Super Admin'}</span>
-                            <span className="text-muted" style={{ fontSize: '0.72rem' }}>{log.adminEmail || 'admin@gymsaas.com'}</span>
+                        </td>
+
+                        <td>
+                          <div className="text-silver fw-semibold" style={{ fontSize: '0.84rem' }}>
+                            {log.targetEntity || 'System'}
                           </div>
-                        </div>
-                      </td>
-                      <td className="text-muted font-monospace small">
-                        {log.ipAddress || '127.0.0.1'}
-                      </td>
-                      <td>
-                        <span
-                          className={`badge ${
-                            log.status === 'SUCCESS'
-                              ? 'bg-success bg-opacity-25 text-success border border-success border-opacity-50'
-                              : log.status === 'WARNING'
-                              ? 'bg-warning bg-opacity-25 text-warning border border-warning border-opacity-50'
-                              : 'bg-danger bg-opacity-25 text-danger border border-danger border-opacity-50'
-                          }`}
-                          style={{ fontSize: '0.72rem' }}
-                        >
-                          {log.status || 'SUCCESS'}
-                        </span>
-                      </td>
-                      <td className="text-end">
-                        <button
-                          onClick={() => setSelectedLog(log)}
-                          className="btn btn-sm btn-outline-secondary p-1 text-white border-dark"
-                          title="Inspect Metadata Payload"
-                        >
-                          <Eye size={15} />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
+                          {log.targetId && (
+                            <small className="text-muted" style={{ fontSize: '0.7rem' }}>
+                              ID: {log.targetId.slice(-8)}
+                            </small>
+                          )}
+                        </td>
+
+                        <td>{getStatusBadge(log.status)}</td>
+
+                        <td className="text-end">
+                          <button
+                            onClick={() => setSelectedLog(log)}
+                            className="btn btn-sm btn-outline-secondary text-white p-1 px-2 border-dark"
+                            title="Inspect Payload"
+                          >
+                            <Eye size={14} className="me-1" />
+                            <span style={{ fontSize: '0.78rem' }}>Inspect</span>
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
 
             {pagination.totalPages > 1 && (
               <div className="d-flex justify-content-between align-items-center mt-3 pt-3 border-top border-dark">
-                <div className="text-muted" style={{ fontSize: '0.85rem' }}>
-                  Showing {logs.length} of {pagination.total} audit records
+                <div className="text-muted small">
+                  Showing {logs.length} of {pagination.total} audit entries
                 </div>
                 <div className="d-flex gap-2">
                   <button
@@ -377,67 +461,75 @@ const AdminAuditLogs = () => {
         )}
       </div>
 
-      {/* Inspect Modal */}
+      {/* Details Inspection Modal */}
       {selectedLog && (
         <div className="custom-modal-backdrop" onClick={() => setSelectedLog(null)}>
-          <div className="custom-modal-card" style={{ maxWidth: '640px' }} onClick={(e) => e.stopPropagation()}>
+          <div
+            className="custom-modal-card"
+            style={{ maxWidth: '640px' }}
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom border-dark">
               <div className="d-flex align-items-center gap-2">
-                <ShieldAlert size={20} color="#ff2a2a" />
-                <h4 className="m-0 font-display">Audit Log Inspection</h4>
+                <ScrollText size={20} className="text-red" />
+                <h4 className="m-0 font-display">Audit Event Inspector</h4>
               </div>
               <button className="btn text-muted p-1" onClick={() => setSelectedLog(null)}>
                 <X size={20} />
               </button>
             </div>
 
-            <div className="d-flex flex-column gap-3">
-              <div className="p-3 rounded" style={{ backgroundColor: '#090c12', border: '1px solid rgba(255,255,255,0.08)' }}>
-                <div className="row g-2 small">
-                  <div className="col-6">
-                    <span className="text-muted d-block">Action Event:</span>
-                    <strong className="text-white">{selectedLog.action}</strong>
-                  </div>
-                  <div className="col-6">
-                    <span className="text-muted d-block">Subsystem:</span>
-                    <strong className="text-white">{selectedLog.module}</strong>
-                  </div>
-                  <div className="col-6">
-                    <span className="text-muted d-block">Actor:</span>
-                    <span className="text-white">{selectedLog.adminName} ({selectedLog.adminEmail})</span>
-                  </div>
-                  <div className="col-6">
-                    <span className="text-muted d-block">IP / Network Host:</span>
-                    <span className="font-monospace text-warning">{selectedLog.ipAddress}</span>
-                  </div>
-                  <div className="col-12 mt-2">
-                    <span className="text-muted d-block">Target Entity:</span>
-                    <span className="text-white fw-bold">{selectedLog.target || 'None'}</span>
-                  </div>
-                </div>
+            <div className="row g-2 mb-3">
+              <div className="col-6">
+                <small className="text-muted d-block">Action Event</small>
+                <span className="text-white fw-bold">{selectedLog.action}</span>
               </div>
+              <div className="col-6">
+                <small className="text-muted d-block">Category</small>
+                <span className="text-info fw-bold">{selectedLog.category}</span>
+              </div>
+              <div className="col-6">
+                <small className="text-muted d-block">Operator</small>
+                <span className="text-white">{selectedLog.adminName} ({selectedLog.adminEmail})</span>
+              </div>
+              <div className="col-6">
+                <small className="text-muted d-block">Timestamp</small>
+                <span className="text-white">{new Date(selectedLog.createdAt).toLocaleString()}</span>
+              </div>
+              <div className="col-6">
+                <small className="text-muted d-block">Target Entity</small>
+                <span className="text-white">{selectedLog.targetEntity || 'None'}</span>
+              </div>
+              <div className="col-6">
+                <small className="text-muted d-block">IP Address</small>
+                <span className="text-muted font-monospace">{selectedLog.ipAddress || '127.0.0.1'}</span>
+              </div>
+            </div>
 
-              <div>
-                <span className="text-muted small d-block mb-1">Payload & Event Details (JSON):</span>
-                <pre
-                  className="p-3 rounded font-monospace small"
-                  style={{
-                    backgroundColor: '#090c12',
-                    border: '1px solid rgba(255,42,42,0.2)',
-                    color: '#22c55e',
-                    maxHeight: '220px',
-                    overflowY: 'auto',
-                  }}
-                >
-                  {JSON.stringify(selectedLog.details || {}, null, 2)}
-                </pre>
-              </div>
+            <div className="mb-3">
+              <small className="text-muted d-block mb-1">Payload & Context Data</small>
+              <pre
+                className="p-3 rounded text-success font-monospace"
+                style={{
+                  backgroundColor: '#07090e',
+                  border: '1px solid rgba(255,255,255,0.08)',
+                  fontSize: '0.82rem',
+                  maxHeight: '220px',
+                  overflowY: 'auto',
+                }}
+              >
+                {JSON.stringify(selectedLog.details || {}, null, 2)}
+              </pre>
+            </div>
 
-              <div className="d-flex justify-content-end">
-                <button className="btn btn-secondary-sm" onClick={() => setSelectedLog(null)}>
-                  Close
-                </button>
-              </div>
+            <div className="d-flex justify-content-end">
+              <button
+                type="button"
+                className="btn btn-secondary-sm"
+                onClick={() => setSelectedLog(null)}
+              >
+                Close Inspector
+              </button>
             </div>
           </div>
         </div>
@@ -447,4 +539,3 @@ const AdminAuditLogs = () => {
 };
 
 export default AdminAuditLogs;
-

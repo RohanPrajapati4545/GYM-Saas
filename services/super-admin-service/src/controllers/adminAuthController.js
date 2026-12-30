@@ -1,6 +1,7 @@
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const SuperAdmin = require("../models/SuperAdmin");
+const { logActivity } = require("./auditLogController");
 
 const login = async (req, res) => {
   try {
@@ -42,6 +43,17 @@ const login = async (req, res) => {
 
     admin.lastLogin = new Date();
     await admin.save();
+
+    await logActivity({
+      action: "ADMIN_LOGIN_SUCCESS",
+      category: "AUTH",
+      adminEmail: admin.email,
+      adminName: admin.name,
+      targetEntity: "Backoffice Session",
+      targetId: admin._id,
+      details: { ip: req.ip || "127.0.0.1", userAgent: req.headers["user-agent"] },
+      status: "SUCCESS",
+    });
 
     const token = jwt.sign(
       {

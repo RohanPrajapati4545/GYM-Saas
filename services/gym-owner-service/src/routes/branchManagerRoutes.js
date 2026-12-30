@@ -1,6 +1,6 @@
 const express = require("express");
 const router = express.Router();
-const { authenticate, ensureGymContext } = require("../middleware/auth");
+const { authenticate, ensureGymContext, requireOwnerRole } = require("../middleware/auth");
 const {
   getBranchManagers,
   createBranchManager,
@@ -11,6 +11,7 @@ const {
 
 router.use(authenticate);
 router.use(ensureGymContext);
+router.use(requireOwnerRole);
 
 router.get("/", getBranchManagers);
 router.post("/", createBranchManager);

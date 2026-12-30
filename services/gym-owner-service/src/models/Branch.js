@@ -57,6 +57,14 @@ const branchSchema = new mongoose.Schema(
       type: String,
       default: "10:00 PM",
     },
+    workingDays: {
+      type: String,
+      default: "Monday - Saturday",
+    },
+    gymRules: {
+      type: String,
+      default: "Carry a clean towel, wear proper gym shoes, and re-rack weights after use.",
+    },
     memberCount: {
       type: Number,
       default: 0,

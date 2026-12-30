@@ -6,6 +6,7 @@ import { setAdminCredentials, clearAdminAuth, setAdminLoading } from './store/sl
 import { setSettings } from './store/slices/settingsSlice';
 import api from './services/api';
 import adminApi from './services/adminApi';
+import gymOwnerApi from './services/gymOwnerApi';
 
 import ProtectedRoute from './components/ProtectedRoute';
 import AdminProtectedRoute from './components/AdminProtectedRoute';
@@ -22,15 +23,16 @@ import {
 } from './pages/gym-owner';
 
 import { SuperAdminLogin } from './pages/superadmin';
+import BranchManagerDashboard from './pages/branch-manager/BranchManagerDashboard';
 import AdminDashboard from './pages/admin/AdminDashboard';
 import AdminGyms from './pages/admin/AdminGyms';
 import AdminBranches from './pages/admin/AdminBranches';
 import AdminUsers from './pages/admin/AdminUsers';
 import AdminPlans from './pages/admin/AdminPlans';
 import AdminInquiries from './pages/admin/AdminInquiries';
-import AdminAuditLogs from './pages/admin/AdminAuditLogs';
 import AdminCMS from './pages/admin/AdminCMS';
 import AdminSettings from './pages/admin/AdminSettings';
+import AdminAuditLogs from './pages/admin/AdminAuditLogs';
 
 function App() {
   const dispatch = useDispatch();
@@ -41,7 +43,16 @@ function App() {
       if (userToken) {
         dispatch(setLoading(true));
         try {
-          const response = await api.get('/api/auth/me');
+          let isManagerToken = false;
+          try {
+            const payload = JSON.parse(atob(userToken.split('.')[1]));
+            isManagerToken = payload?.role === 'BRANCH_MANAGER';
+          } catch (e) {}
+
+          const response = isManagerToken
+            ? await gymOwnerApi.get('/api/owner/manager-auth/me')
+            : await api.get('/api/auth/me');
+
           dispatch(
             setCredentials({
               user: response.data,
@@ -133,6 +144,17 @@ function App() {
         />
         <Route path="/dashboard" element={<Navigate to="/workspace" replace />} />
 
+        {/* Branch Manager Workspace */}
+        <Route
+          path="/manager/workspace"
+          element={
+            <ProtectedRoute>
+              <BranchManagerDashboard />
+            </ProtectedRoute>
+          }
+        />
+        <Route path="/manager" element={<Navigate to="/manager/workspace" replace />} />
+
         {/* Dedicated Backoffice / Super Admin Login */}
         <Route
           path="/backoffice/login"
@@ -163,9 +185,9 @@ function App() {
           <Route path="users" element={<AdminUsers />} />
           <Route path="plans" element={<AdminPlans />} />
           <Route path="inquiries" element={<AdminInquiries />} />
-          <Route path="audit-logs" element={<AdminAuditLogs />} />
           <Route path="cms/landing" element={<AdminCMS />} />
           <Route path="settings" element={<AdminSettings />} />
+          <Route path="audit-logs" element={<AdminAuditLogs />} />
         </Route>
 
         {/* Admin Route Aliases */}
@@ -184,9 +206,9 @@ function App() {
           <Route path="users" element={<AdminUsers />} />
           <Route path="plans" element={<AdminPlans />} />
           <Route path="inquiries" element={<AdminInquiries />} />
-          <Route path="audit-logs" element={<AdminAuditLogs />} />
           <Route path="cms/landing" element={<AdminCMS />} />
           <Route path="settings" element={<AdminSettings />} />
+          <Route path="audit-logs" element={<AdminAuditLogs />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

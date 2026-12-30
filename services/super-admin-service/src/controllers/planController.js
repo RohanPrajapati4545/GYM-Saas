@@ -1,4 +1,5 @@
 const Plan = require("../models/Plan");
+const { logActivity } = require("./auditLogController");
 
 const getPlans = async (req, res) => {
   try {
@@ -62,6 +63,17 @@ const createPlan = async (req, res) => {
 
     await plan.save();
 
+    await logActivity({
+      action: "PLAN_CREATED",
+      category: "PLAN",
+      adminEmail: req.admin?.email || "admin@gymsaas.com",
+      adminName: req.admin?.name || "Master Super Admin",
+      targetEntity: plan.name,
+      targetId: plan._id,
+      details: { price: plan.price, billingCycle: plan.billingCycle },
+      status: "SUCCESS",
+    });
+
     return res.status(201).json({
       success: true,
       message: "Subscription plan created successfully",
@@ -88,6 +100,17 @@ const updatePlan = async (req, res) => {
       return res.status(404).json({ message: "Plan not found" });
     }
 
+    await logActivity({
+      action: "PLAN_UPDATED",
+      category: "PLAN",
+      adminEmail: req.admin?.email || "admin@gymsaas.com",
+      adminName: req.admin?.name || "Master Super Admin",
+      targetEntity: plan.name,
+      targetId: plan._id,
+      details: { price: plan.price, isActive: plan.isActive },
+      status: "SUCCESS",
+    });
+
     return res.status(200).json({
       success: true,
       message: "Plan updated successfully",
@@ -111,6 +134,17 @@ const updatePlanStatus = async (req, res) => {
       return res.status(404).json({ message: "Plan not found" });
     }
 
+    await logActivity({
+      action: "PLAN_UPDATED",
+      category: "PLAN",
+      adminEmail: req.admin?.email || "admin@gymsaas.com",
+      adminName: req.admin?.name || "Master Super Admin",
+      targetEntity: plan.name,
+      targetId: plan._id,
+      details: { price: plan.price, isActive: plan.isActive },
+      status: "SUCCESS",
+    });
+
     return res.status(200).json({
       success: true,
       message: `Plan status updated`,
@@ -127,6 +161,18 @@ const deletePlan = async (req, res) => {
     if (!plan) {
       return res.status(404).json({ message: "Plan not found" });
     }
+
+    await logActivity({
+      action: "PLAN_DELETED",
+      category: "PLAN",
+      adminEmail: req.admin?.email || "admin@gymsaas.com",
+      adminName: req.admin?.name || "Master Super Admin",
+      targetEntity: plan.name,
+      targetId: plan._id,
+      details: { deletedAt: new Date().toISOString() },
+      status: "WARNING",
+    });
+
     return res.status(200).json({
       success: true,
       message: "Plan deleted successfully",

@@ -1,6 +1,23 @@
 const Member = require("../models/Member");
 const Branch = require("../models/Branch");
 const Attendance = require("../models/Attendance");
+const Payment = require("../models/Payment");
+
+const getPlanDays = (planType, durationDays) => {
+  if (durationDays) return Number(durationDays);
+  switch (planType) {
+    case "ANNUAL":
+      return 365;
+    case "HALF_YEARLY":
+      return 180;
+    case "QUARTERLY":
+      return 90;
+    case "TRIAL":
+      return 7;
+    default:
+      return 30;
+  }
+};
 
 const getMembers = async (req, res) => {
   try {
@@ -8,7 +25,13 @@ const getMembers = async (req, res) => {
     const { branchId, status, search } = req.query;
 
     const query = { gymId, isDeleted: false };
-    if (branchId) query.branchId = branchId;
+    // Strict branch isolation for Branch Manager
+    if (req.isBranchManager) {
+      query.branchId = req.branchId;
+    } else if (branchId) {
+      query.branchId = branchId;
+    }
+
     if (status) query.status = status;
 
     if (search) {
@@ -31,7 +54,25 @@ const getMembers = async (req, res) => {
 const createMember = async (req, res) => {
   try {
     const gymId = req.gym._id;
-    const { name, email, phone, gender, branchId, planType, amountPaid, rfidTag, emergencyContact, durationDays } = req.body;
+    const {
+      name,
+      email,
+      phone,
+      gender,
+      age,
+      address,
+      profileImage,
+      dateOfJoining,
+      branchId,
+      planType,
+      amountPaid,
+      paymentMethod,
+      rfidTag,
+      emergencyContact,
+      assignedTrainerId,
+      assignedTrainerName,
+      durationDays,
+    } = req.body;
 
     if (!name || name.trim() === "") {
       return res.status(400).json({ success: false, message: "Member name is required" });
@@ -41,18 +82,20 @@ const createMember = async (req, res) => {
       return res.status(400).json({ success: false, message: "Phone number is required" });
     }
 
-    if (!branchId) {
+    const targetBranchId = req.isBranchManager ? req.branchId : branchId;
+    if (!targetBranchId) {
       return res.status(400).json({ success: false, message: "Please select a gym branch" });
     }
 
-    const branch = await Branch.findOne({ _id: branchId, gymId, isDeleted: false });
+    const branch = await Branch.findOne({ _id: targetBranchId, gymId, isDeleted: false });
     if (!branch) {
       return res.status(404).json({ success: false, message: "Branch not found" });
     }
 
-    const startDate = new Date();
-    const days = durationDays ? Number(durationDays) : planType === "ANNUAL" ? 365 : planType === "QUARTERLY" ? 90 : 30;
+    const startDate = dateOfJoining ? new Date(dateOfJoining) : new Date();
+    const days = getPlanDays(planType, durationDays);
     const endDate = new Date(startDate.getTime() + days * 24 * 60 * 60 * 1000);
+    const paidAmount = amountPaid !== undefined ? Number(amountPaid) : 1500;
 
     const member = await Member.create({
       gymId,
@@ -62,16 +105,46 @@ const createMember = async (req, res) => {
       email: email ? email.trim().toLowerCase() : "",
       phone: phone.trim(),
       gender: gender || "MALE",
+      age: age ? Number(age) : null,
+      address: address || "",
+      profileImage: profileImage || "",
+      dateOfJoining: startDate,
+      assignedTrainerId: assignedTrainerId || null,
+      assignedTrainerName: assignedTrainerName || "",
       planType: planType || "MONTHLY",
-      amountPaid: amountPaid ? Number(amountPaid) : 49,
+      amountPaid: paidAmount,
       rfidTag: rfidTag || `RFID-${Math.floor(100000 + Math.random() * 900000)}`,
       emergencyContact: emergencyContact || "",
       startDate,
       endDate,
       status: "ACTIVE",
+      membershipHistory: [
+        {
+          planType: planType || "MONTHLY",
+          startDate,
+          endDate,
+          amountPaid: paidAmount,
+          paymentMethod: paymentMethod || "CASH",
+          renewedAt: new Date(),
+        },
+      ],
     });
 
-    // Update branch member count
+    if (paidAmount > 0) {
+      await Payment.create({
+        gymId,
+        branchId: branch._id,
+        memberId: member._id,
+        memberName: member.name,
+        planName: member.planType,
+        amount: paidAmount,
+        paymentMethod: paymentMethod || "CASH",
+        paymentDate: new Date(),
+        status: "COMPLETED",
+        notes: "Initial membership registration",
+      });
+    }
+
     branch.memberCount = (branch.memberCount || 0) + 1;
     await branch.save();
 
@@ -90,9 +163,28 @@ const updateMember = async (req, res) => {
   try {
     const { id } = req.params;
     const gymId = req.gym._id;
-    const { name, email, phone, gender, branchId, planType, status, amountPaid, rfidTag, emergencyContact } = req.body;
+    const {
+      name,
+      email,
+      phone,
+      gender,
+      age,
+      address,
+      profileImage,
+      branchId,
+      planType,
+      status,
+      amountPaid,
+      rfidTag,
+      emergencyContact,
+      assignedTrainerId,
+      assignedTrainerName,
+    } = req.body;
 
-    const member = await Member.findOne({ _id: id, gymId, isDeleted: false });
+    const query = { _id: id, gymId, isDeleted: false };
+    if (req.isBranchManager) query.branchId = req.branchId;
+
+    const member = await Member.findOne(query);
     if (!member) {
       return res.status(404).json({ success: false, message: "Member not found" });
     }
@@ -101,13 +193,21 @@ const updateMember = async (req, res) => {
     if (email !== undefined) member.email = email.trim().toLowerCase();
     if (phone) member.phone = phone.trim();
     if (gender) member.gender = gender;
+    if (age !== undefined) member.age = age ? Number(age) : null;
+    if (address !== undefined) member.address = address;
+    if (profileImage !== undefined) member.profileImage = profileImage;
     if (planType) member.planType = planType;
-    if (status) member.status = status;
+    if (status) {
+      member.status = status;
+      member.isBlocked = status === "BLOCKED";
+    }
     if (amountPaid !== undefined) member.amountPaid = Number(amountPaid);
     if (rfidTag !== undefined) member.rfidTag = rfidTag;
     if (emergencyContact !== undefined) member.emergencyContact = emergencyContact;
+    if (assignedTrainerId !== undefined) member.assignedTrainerId = assignedTrainerId || null;
+    if (assignedTrainerName !== undefined) member.assignedTrainerName = assignedTrainerName || "";
 
-    if (branchId && branchId !== member.branchId.toString()) {
+    if (!req.isBranchManager && branchId && branchId !== member.branchId.toString()) {
       const newBranch = await Branch.findOne({ _id: branchId, gymId, isDeleted: false });
       if (newBranch) {
         member.branchId = newBranch._id;
@@ -128,10 +228,102 @@ const updateMember = async (req, res) => {
   }
 };
 
+const renewMembership = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const gymId = req.gym._id;
+    const { planType = "MONTHLY", amountPaid = 1500, paymentMethod = "UPI", durationDays } = req.body;
+
+    const query = { _id: id, gymId, isDeleted: false };
+    if (req.isBranchManager) query.branchId = req.branchId;
+
+    const member = await Member.findOne(query);
+    if (!member) {
+      return res.status(404).json({ success: false, message: "Member not found" });
+    }
+
+    const now = new Date();
+    const baseDate = member.endDate && new Date(member.endDate) > now ? new Date(member.endDate) : now;
+    const days = getPlanDays(planType, durationDays);
+    const newEndDate = new Date(baseDate.getTime() + days * 24 * 60 * 60 * 1000);
+
+    member.planType = planType;
+    member.startDate = baseDate;
+    member.endDate = newEndDate;
+    member.amountPaid = Number(amountPaid);
+    member.status = "ACTIVE";
+    member.isBlocked = false;
+    member.membershipHistory = member.membershipHistory || [];
+    member.membershipHistory.push({
+      planType,
+      startDate: baseDate,
+      endDate: newEndDate,
+      amountPaid: Number(amountPaid),
+      paymentMethod,
+      renewedAt: now,
+    });
+
+    await member.save();
+
+    if (Number(amountPaid) > 0) {
+      await Payment.create({
+        gymId,
+        branchId: member.branchId,
+        memberId: member._id,
+        memberName: member.name,
+        planName: planType,
+        amount: Number(amountPaid),
+        paymentMethod,
+        paymentDate: now,
+        status: "COMPLETED",
+        notes: "Membership renewal",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: `Membership renewed for ${member.name}`,
+      data: member,
+    });
+  } catch (error) {
+    console.error("Renew membership error:", error);
+    return res.status(500).json({ success: false, message: "Failed to renew membership" });
+  }
+};
+
+const toggleBlockMember = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const gymId = req.gym._id;
+    const query = { _id: id, gymId, isDeleted: false };
+    if (req.isBranchManager) query.branchId = req.branchId;
+
+    const member = await Member.findOne(query);
+    if (!member) {
+      return res.status(404).json({ success: false, message: "Member not found" });
+    }
+
+    member.isBlocked = !member.isBlocked;
+    member.status = member.isBlocked ? "BLOCKED" : "ACTIVE";
+    await member.save();
+
+    return res.status(200).json({
+      success: true,
+      message: member.isBlocked ? `${member.name} has been blocked` : `${member.name} has been unblocked`,
+      data: member,
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: "Failed to update block status" });
+  }
+};
+
 const deleteMember = async (req, res) => {
   try {
     const { id } = req.params;
-    const member = await Member.findOne({ _id: id, gymId: req.gym._id });
+    const query = { _id: id, gymId: req.gym._id };
+    if (req.isBranchManager) query.branchId = req.branchId;
+
+    const member = await Member.findOne(query);
 
     if (!member) {
       return res.status(404).json({ success: false, message: "Member not found" });
@@ -154,7 +346,10 @@ const recordCheckIn = async (req, res) => {
     const { id } = req.params;
     const gymId = req.gym._id;
 
-    const member = await Member.findOne({ _id: id, gymId, isDeleted: false });
+    const query = { _id: id, gymId, isDeleted: false };
+    if (req.isBranchManager) query.branchId = req.branchId;
+
+    const member = await Member.findOne(query);
     if (!member) {
       return res.status(404).json({ success: false, message: "Member not found" });
     }
@@ -166,13 +361,16 @@ const recordCheckIn = async (req, res) => {
       memberId: member._id,
       memberName: member.name,
       timestamp: new Date(),
-      type: "RFID_GATE",
-      status: member.status === "ACTIVE" ? "GRANTED" : "DENIED",
+      type: "MANUAL",
+      status: member.status === "ACTIVE" && !member.isBlocked ? "GRANTED" : "DENIED",
     });
 
     return res.status(200).json({
       success: true,
-      message: member.status === "ACTIVE" ? `Check-In GRANTED for ${member.name}` : `Check-In DENIED (${member.status})`,
+      message:
+        member.status === "ACTIVE" && !member.isBlocked
+          ? `Check-In GRANTED for ${member.name}`
+          : `Check-In DENIED (${member.status})`,
       data: attendance,
     });
   } catch (error) {
@@ -185,6 +383,8 @@ module.exports = {
   getMembers,
   createMember,
   updateMember,
+  renewMembership,
+  toggleBlockMember,
   deleteMember,
   recordCheckIn,
 };

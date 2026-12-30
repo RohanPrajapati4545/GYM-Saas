@@ -7,6 +7,8 @@ const dashboardRoutes = require("./routes/dashboardRoutes");
 const gymRoutes = require("./routes/gymRoutes");
 const branchRoutes = require("./routes/branchRoutes");
 const branchManagerRoutes = require("./routes/branchManagerRoutes");
+const branchManagerAuthRoutes = require("./routes/branchManagerAuthRoutes");
+const branchOpsRoutes = require("./routes/branchOpsRoutes");
 const memberRoutes = require("./routes/memberRoutes");
 const attendanceRoutes = require("./routes/attendanceRoutes");
 
@@ -25,6 +27,8 @@ app.use("/api/owner/dashboard", dashboardRoutes);
 app.use("/api/owner/gym", gymRoutes);
 app.use("/api/owner/branches", branchRoutes);
 app.use("/api/owner/branch-managers", branchManagerRoutes);
+app.use("/api/owner/manager-auth", branchManagerAuthRoutes);
+app.use("/api/owner/branch-ops", branchOpsRoutes);
 app.use("/api/owner/members", memberRoutes);
 app.use("/api/owner/attendance", attendanceRoutes);
 

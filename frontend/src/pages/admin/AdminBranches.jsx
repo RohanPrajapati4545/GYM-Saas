@@ -11,14 +11,15 @@ import {
   Loader2,
   X,
   Building2,
-  MapPin,
-  Clock,
   Phone,
   Mail,
-  Users,
+  MapPin,
+  Clock,
   CheckCircle2,
   Activity,
   Layers,
+  Sparkles,
+  RefreshCw,
 } from 'lucide-react';
 import Swal from 'sweetalert2';
 
@@ -33,10 +34,10 @@ const AdminBranches = () => {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedBranch, setSelectedBranch] = useState(null);
-  const [useCustomGymName, setUseCustomGymName] = useState(false);
+  const [isCreatingNewGym, setIsCreatingNewGym] = useState(false);
   const [formData, setFormData] = useState({
     gymId: '',
-    gymName: '',
+    customGymName: '',
     name: '',
     email: '',
     phone: '',
@@ -46,7 +47,6 @@ const AdminBranches = () => {
     status: 'ACTIVE',
     openingTime: '06:00 AM',
     closingTime: '10:00 PM',
-    capacity: 350,
   });
 
   const fetchBranches = useCallback(async () => {
@@ -63,9 +63,7 @@ const AdminBranches = () => {
       });
       if (response.data?.success) {
         setBranches(response.data.data);
-        if (response.data.pagination) {
-          setPagination(response.data.pagination);
-        }
+        setPagination(response.data.pagination);
       }
     } catch (error) {
       console.error('Failed to fetch branches:', error);
@@ -92,11 +90,10 @@ const AdminBranches = () => {
 
   const handleOpenAdd = () => {
     setSelectedBranch(null);
-    const hasGyms = gyms.length > 0;
-    setUseCustomGymName(!hasGyms);
+    setIsCreatingNewGym(gyms.length === 0);
     setFormData({
-      gymId: hasGyms ? gyms[0]._id : '',
-      gymName: hasGyms ? gyms[0].name : 'Ro-Fitness Central Franchise',
+      gymId: gyms[0]?._id || '',
+      customGymName: gyms.length === 0 ? 'Ro-Fitness Flagship Hub' : '',
       name: '',
       email: '',
       phone: '',
@@ -106,17 +103,16 @@ const AdminBranches = () => {
       status: 'ACTIVE',
       openingTime: '06:00 AM',
       closingTime: '10:00 PM',
-      capacity: 350,
     });
     setModalOpen(true);
   };
 
   const handleOpenEdit = (branch) => {
     setSelectedBranch(branch);
-    setUseCustomGymName(false);
+    setIsCreatingNewGym(false);
     setFormData({
       gymId: branch.gymId?._id || branch.gymId || '',
-      gymName: branch.gymId?.name || '',
+      customGymName: '',
       name: branch.name || '',
       email: branch.email || '',
       phone: branch.phone || '',
@@ -126,7 +122,6 @@ const AdminBranches = () => {
       status: branch.status || 'ACTIVE',
       openingTime: branch.openingTime || '06:00 AM',
       closingTime: branch.closingTime || '10:00 PM',
-      capacity: branch.capacity || 350,
     });
     setModalOpen(true);
   };
@@ -138,7 +133,7 @@ const AdminBranches = () => {
         await adminApi.put(`/api/admin/branches/${selectedBranch._id}`, formData);
         Swal.fire({
           title: 'Updated!',
-          text: `Branch ${formData.name} updated successfully.`,
+          text: 'Branch facility updated successfully',
           icon: 'success',
           timer: 1500,
           showConfirmButton: false,
@@ -148,10 +143,10 @@ const AdminBranches = () => {
       } else {
         await adminApi.post('/api/admin/branches', formData);
         Swal.fire({
-          title: 'Created!',
-          text: `New facility branch "${formData.name}" dynamically registered.`,
+          title: 'Branch Integrated!',
+          text: 'New facility branch registered with dynamic franchise link',
           icon: 'success',
-          timer: 1800,
+          timer: 1500,
           showConfirmButton: false,
           background: '#10141d',
           color: '#fff',
@@ -162,8 +157,8 @@ const AdminBranches = () => {
       fetchGyms();
     } catch (error) {
       Swal.fire({
-        title: 'Error',
-        text: error.response?.data?.message || 'Failed to save branch location',
+        title: 'Integration Error',
+        text: error.response?.data?.message || 'Failed to save branch facility',
         icon: 'error',
         background: '#10141d',
         color: '#fff',
@@ -176,35 +171,55 @@ const AdminBranches = () => {
       await adminApi.patch(`/api/admin/branches/${branchId}/status`, { status: newStatus });
       fetchBranches();
     } catch (error) {
-      Swal.fire({ title: 'Error', text: 'Failed to update branch status', icon: 'error', background: '#10141d', color: '#fff' });
+      Swal.fire({
+        title: 'Error',
+        text: 'Failed to update branch status',
+        icon: 'error',
+        background: '#10141d',
+        color: '#fff',
+      });
     }
   };
 
   const handleDelete = (branch) => {
     Swal.fire({
       title: `Delete ${branch.name}?`,
-      text: 'Are you sure you want to remove this branch location from the network?',
+      text: 'Are you sure you want to remove this branch facility from the active platform network?',
       icon: 'warning',
       showCancelButton: true,
       confirmButtonColor: '#ff2a2a',
       cancelButtonColor: '#1e2433',
-      confirmButtonText: 'Yes, Delete',
+      confirmButtonText: 'Yes, Delete Branch',
+      cancelButtonText: 'Cancel',
       background: '#10141d',
       color: '#ffffff',
     }).then(async (result) => {
       if (result.isConfirmed) {
         try {
           await adminApi.delete(`/api/admin/branches/${branch._id}`);
-          Swal.fire({ title: 'Deleted', text: 'Branch removed successfully', icon: 'success', timer: 1500, showConfirmButton: false, background: '#10141d', color: '#fff' });
+          Swal.fire({
+            title: 'Deleted',
+            text: 'Branch facility removed',
+            icon: 'success',
+            timer: 1500,
+            showConfirmButton: false,
+            background: '#10141d',
+            color: '#fff',
+          });
           fetchBranches();
         } catch (error) {
-          Swal.fire({ title: 'Error', text: 'Failed to delete branch', icon: 'error', background: '#10141d', color: '#fff' });
+          Swal.fire({
+            title: 'Error',
+            text: 'Failed to delete branch',
+            icon: 'error',
+            background: '#10141d',
+            color: '#fff',
+          });
         }
       }
     });
   };
 
-  // Quick stats
   const activeCount = branches.filter((b) => b.status === 'ACTIVE').length;
   const uniqueCities = [...new Set(branches.map((b) => b.city).filter(Boolean))].length;
 
@@ -213,65 +228,75 @@ const AdminBranches = () => {
       {/* Header */}
       <div className="d-flex flex-column flex-md-row align-items-md-center justify-content-between mb-4 gap-3">
         <div>
+          <div className="d-flex align-items-center gap-2 mb-1">
+            <span className="badge badge-red text-uppercase" style={{ letterSpacing: '0.08em' }}>
+              MULTI-TENANT FRANCHISE
+            </span>
+            <span className="text-secondary small">• Facility Network</span>
+          </div>
           <h2 className="fw-bold m-0 font-hero" style={{ fontSize: '2.4rem' }}>
             FACILITY <span className="text-red">BRANCHES</span>
           </h2>
           <p className="text-muted m-0" style={{ fontSize: '0.9rem' }}>
-            Multi-location gym network, operating schedules, capacity, and parent franchise integration
+            Dynamic multi-location gym network, operational hours, franchise routing, and managers
           </p>
         </div>
-        <button onClick={handleOpenAdd} className="btn-red d-flex align-items-center gap-2">
-          <Plus size={18} />
-          <span>Add Dynamic Branch</span>
-        </button>
+        <div className="d-flex align-items-center gap-2">
+          <button onClick={fetchBranches} className="btn btn-outline-secondary btn-sm border-dark text-white">
+            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+          </button>
+          <button onClick={handleOpenAdd} className="btn-red">
+            <Plus size={18} /> Add Branch
+          </button>
+        </div>
       </div>
 
-      {/* KPI Stats Bar */}
+      {/* Stats Bar */}
       <div className="row g-3 mb-4">
         <div className="col-12 col-sm-6 col-lg-3">
-          <div className="content-card p-3 d-flex align-items-center gap-3">
-            <div className="rounded p-3 text-white" style={{ backgroundColor: 'rgba(255,42,42,0.12)', border: '1px solid rgba(255,42,42,0.25)' }}>
-              <GitBranch size={24} color="#ff2a2a" />
-            </div>
+          <div className="content-card p-3 d-flex align-items-center justify-content-between">
             <div>
-              <p className="text-muted m-0 small text-uppercase fw-semibold" style={{ letterSpacing: '0.05em' }}>Total Branches</p>
-              <h3 className="fw-bold m-0 text-white">{pagination.total || branches.length}</h3>
+              <p className="text-secondary small m-0 text-uppercase fw-bold" style={{ fontSize: '0.72rem' }}>Total Branches</p>
+              <h3 className="text-white fw-bold m-0 mt-1">{pagination.total || branches.length}</h3>
+            </div>
+            <div className="p-2 rounded bg-danger bg-opacity-10 text-danger">
+              <GitBranch size={24} />
             </div>
           </div>
         </div>
 
         <div className="col-12 col-sm-6 col-lg-3">
-          <div className="content-card p-3 d-flex align-items-center gap-3">
-            <div className="rounded p-3 text-white" style={{ backgroundColor: 'rgba(34,197,94,0.12)', border: '1px solid rgba(34,197,94,0.25)' }}>
-              <CheckCircle2 size={24} color="#22c55e" />
-            </div>
+          <div className="content-card p-3 d-flex align-items-center justify-content-between">
             <div>
-              <p className="text-muted m-0 small text-uppercase fw-semibold" style={{ letterSpacing: '0.05em' }}>Active Facilities</p>
-              <h3 className="fw-bold m-0 text-white">{activeCount} Operational</h3>
+              <p className="text-secondary small m-0 text-uppercase fw-bold" style={{ fontSize: '0.72rem' }}>Active Facilities</p>
+              <h3 className="text-success fw-bold m-0 mt-1">{activeCount}</h3>
+            </div>
+            <div className="p-2 rounded bg-success bg-opacity-10 text-success">
+              <CheckCircle2 size={24} />
             </div>
           </div>
         </div>
 
         <div className="col-12 col-sm-6 col-lg-3">
-          <div className="content-card p-3 d-flex align-items-center gap-3">
-            <div className="rounded p-3 text-white" style={{ backgroundColor: 'rgba(6,182,212,0.12)', border: '1px solid rgba(6,182,212,0.25)' }}>
-              <MapPin size={24} color="#06b6d4" />
-            </div>
+          <div className="content-card p-3 d-flex align-items-center justify-content-between">
             <div>
-              <p className="text-muted m-0 small text-uppercase fw-semibold" style={{ letterSpacing: '0.05em' }}>Cities Covered</p>
-              <h3 className="fw-bold m-0 text-white">{uniqueCities || 1} Cities</h3>
+              <p className="text-secondary small m-0 text-uppercase fw-bold" style={{ fontSize: '0.72rem' }}>Operating Cities</p>
+              <h3 className="text-info fw-bold m-0 mt-1">{uniqueCities || 1}</h3>
+            </div>
+            <div className="p-2 rounded bg-info bg-opacity-10 text-info">
+              <MapPin size={24} />
             </div>
           </div>
         </div>
 
         <div className="col-12 col-sm-6 col-lg-3">
-          <div className="content-card p-3 d-flex align-items-center gap-3">
-            <div className="rounded p-3 text-white" style={{ backgroundColor: 'rgba(139,92,246,0.12)', border: '1px solid rgba(139,92,246,0.25)' }}>
-              <Building2 size={24} color="#8b5cf6" />
-            </div>
+          <div className="content-card p-3 d-flex align-items-center justify-content-between">
             <div>
-              <p className="text-muted m-0 small text-uppercase fw-semibold" style={{ letterSpacing: '0.05em' }}>Parent Franchises</p>
-              <h3 className="fw-bold m-0 text-white">{gyms.length || 1} Franchises</h3>
+              <p className="text-secondary small m-0 text-uppercase fw-bold" style={{ fontSize: '0.72rem' }}>Dynamic Sync Engine</p>
+              <h3 className="text-warning fw-bold m-0 mt-1" style={{ fontSize: '1.2rem' }}>CONNECTED</h3>
+            </div>
+            <div className="p-2 rounded bg-warning bg-opacity-10 text-warning">
+              <Activity size={24} />
             </div>
           </div>
         </div>
@@ -298,9 +323,11 @@ const AdminBranches = () => {
               value={gymFilter}
               onChange={(e) => setGymFilter(e.target.value)}
             >
-              <option value="ALL">All Parent Franchises</option>
+              <option value="ALL">All Parent Franchise Gyms</option>
               {gyms.map((g) => (
-                <option key={g._id} value={g._id}>{g.name}</option>
+                <option key={g._id} value={g._id}>
+                  {g.name}
+                </option>
               ))}
             </select>
           </div>
@@ -311,24 +338,27 @@ const AdminBranches = () => {
               onChange={(e) => setStatusFilter(e.target.value)}
             >
               <option value="ALL">All Statuses</option>
-              <option value="ACTIVE">Active Only</option>
-              <option value="INACTIVE">Inactive Only</option>
+              <option value="ACTIVE">ACTIVE</option>
+              <option value="INACTIVE">INACTIVE</option>
             </select>
           </div>
         </div>
       </div>
 
-      {/* Main Table */}
-      <div className="content-card p-4">
+      {/* Branches Table */}
+      <div className="content-card">
         {loading ? (
-          <div className="text-center py-5">
-            <div className="spinner-glow mb-3"></div>
-            <p className="text-muted small text-uppercase">Loading branch network...</p>
+          <div className="d-flex justify-content-center p-5">
+            <Loader2 className="animate-spin text-red" size={32} />
           </div>
         ) : branches.length === 0 ? (
           <div className="text-center py-5 text-muted">
-            <GitBranch size={42} className="mb-2 opacity-25" />
-            <p className="m-0">No branches found. Click "+ Add Dynamic Branch" to register one.</p>
+            <GitBranch size={48} className="mb-3 opacity-50" />
+            <h5>No Branches Found</h5>
+            <p className="small">Click "Add Branch" to dynamically create your first facility branch.</p>
+            <button onClick={handleOpenAdd} className="btn-red mt-2">
+              <Plus size={16} /> Create First Branch
+            </button>
           </div>
         ) : (
           <>
@@ -336,11 +366,11 @@ const AdminBranches = () => {
               <table className="custom-table align-middle">
                 <thead>
                   <tr>
-                    <th>Branch Location</th>
+                    <th>Branch Facility</th>
                     <th>Parent Franchise</th>
                     <th>City & Address</th>
-                    <th>Hours</th>
-                    <th>Capacity</th>
+                    <th>Contact</th>
+                    <th>Operating Hours</th>
                     <th>Status</th>
                     <th className="text-end">Actions</th>
                   </tr>
@@ -348,61 +378,68 @@ const AdminBranches = () => {
                 <tbody>
                   {branches.map((b) => (
                     <tr key={b._id}>
-                      <td>
+                      <td className="fw-bold text-white fs-6">
                         <div className="d-flex align-items-center gap-2">
                           <div
                             className="rounded d-flex align-items-center justify-content-center text-white fw-bold"
-                            style={{ width: '32px', height: '32px', backgroundColor: 'rgba(255,42,42,0.15)', border: '1px solid rgba(255,42,42,0.3)', color: '#ff4d4d' }}
+                            style={{ width: '32px', height: '32px', backgroundColor: '#181f2f', border: '1px solid rgba(255,255,255,0.1)' }}
                           >
-                            <GitBranch size={16} />
+                            <GitBranch size={16} className="text-red" />
                           </div>
                           <div>
-                            <span className="fw-bold text-white d-block">{b.name}</span>
-                            <span className="text-muted small">{b.email || 'No direct email'}</span>
+                            <div>{b.name}</div>
+                            <small className="text-muted" style={{ fontSize: '0.72rem' }}>
+                              ID: {b._id.slice(-6)}
+                            </small>
                           </div>
                         </div>
                       </td>
                       <td>
-                        <span className="badge" style={{ backgroundColor: 'rgba(255,255,255,0.06)', color: '#fff', border: '1px solid rgba(255,255,255,0.12)' }}>
-                          <Building2 size={12} className="me-1" />
-                          {b.gymId?.name || 'Ro-Fitness Central'}
-                        </span>
+                        <span className="badge badge-info">{b.gymId?.name || 'Ro-Fitness Flagship Hub'}</span>
                       </td>
-                      <td className="text-muted small">
-                        <div><strong className="text-white">{b.city || 'Mumbai'}</strong>, {b.state || 'MH'}</div>
-                        <span className="text-secondary" style={{ fontSize: '0.75rem' }}>{b.address || 'Address unlisted'}</span>
+                      <td>
+                        <div className="text-white">{b.city || 'Central Location'}</div>
+                        <small className="text-muted">{b.address || 'Standard Campus'}</small>
                       </td>
-                      <td className="text-muted small" style={{ whiteSpace: 'nowrap' }}>
-                        <div className="d-flex align-items-center gap-1">
-                          <Clock size={12} className="text-secondary" />
-                          <span>{b.openingTime || '06:00 AM'} - {b.closingTime || '10:00 PM'}</span>
+                      <td>
+                        <div style={{ fontSize: '0.84rem' }}>{b.phone || '—'}</div>
+                        <small className="text-muted">{b.email || '—'}</small>
+                      </td>
+                      <td>
+                        <div className="text-silver" style={{ fontSize: '0.82rem' }}>
+                          <Clock size={12} className="me-1 text-muted" />
+                          {b.openingTime || '06:00 AM'} - {b.closingTime || '10:00 PM'}
                         </div>
                       </td>
                       <td>
-                        <span className="text-white fw-bold small">{b.capacity || 300} members</span>
-                      </td>
-                      <td>
-                        <div className="dropdown">
-                          <button
-                            className={`badge border-0 dropdown-toggle ${b.status === 'ACTIVE' ? 'badge-success' : 'badge-danger'}`}
-                            type="button"
-                            data-bs-toggle="dropdown"
-                          >
-                            {b.status}
-                          </button>
-                          <ul className="dropdown-menu dropdown-menu-dark" style={{ backgroundColor: '#151a26' }}>
-                            <li><button className="dropdown-item" onClick={() => handleStatusChange(b._id, 'ACTIVE')}>Set ACTIVE</button></li>
-                            <li><button className="dropdown-item" onClick={() => handleStatusChange(b._id, 'INACTIVE')}>Set INACTIVE</button></li>
-                          </ul>
-                        </div>
+                        <button
+                          className={`badge border-0 ${
+                            b.status === 'ACTIVE'
+                              ? 'bg-success bg-opacity-25 text-success border border-success'
+                              : 'bg-danger bg-opacity-25 text-danger border border-danger'
+                          }`}
+                          style={{ cursor: 'pointer', padding: '4px 10px', fontSize: '0.75rem' }}
+                          onClick={() => handleStatusChange(b._id, b.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE')}
+                          title="Click to toggle status"
+                        >
+                          {b.status} ⇄
+                        </button>
                       </td>
                       <td className="text-end">
                         <div className="d-flex justify-content-end gap-1">
-                          <button onClick={() => handleOpenEdit(b)} className="btn btn-sm btn-outline-warning p-1" title="Edit Branch">
-                            <Edit2 size={16} />
+                          <button
+                            onClick={() => handleOpenEdit(b)}
+                            className="btn btn-sm btn-outline-warning p-1 px-2"
+                            title="Edit Branch"
+                          >
+                            <Edit2 size={14} />
                           </button>
-                          <button onClick={() => handleDelete(b)} className="btn btn-sm btn-outline-danger p-1" title="Delete Branch">
-                            <Trash2 size={16} />
+                          <button
+                            onClick={() => handleDelete(b)}
+                            className="btn btn-sm btn-outline-danger p-1 px-2"
+                            title="Delete Branch"
+                          >
+                            <Trash2 size={14} />
                           </button>
                         </div>
                       </td>
@@ -439,14 +476,16 @@ const AdminBranches = () => {
         )}
       </div>
 
-      {/* Dynamic Branch Creation / Edit Modal */}
+      {/* Dynamic Branch Creation & Edit Modal */}
       {modalOpen && (
         <div className="custom-modal-backdrop" onClick={() => setModalOpen(false)}>
-          <div className="custom-modal-card" style={{ maxWidth: '680px' }} onClick={(e) => e.stopPropagation()}>
+          <div className="custom-modal-card" style={{ maxWidth: '640px' }} onClick={(e) => e.stopPropagation()}>
             <div className="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom border-dark">
               <div className="d-flex align-items-center gap-2">
-                <GitBranch size={20} color="#ff2a2a" />
-                <h4 className="m-0 font-display">{selectedBranch ? 'Edit Facility Branch' : 'Add Dynamic Branch Location'}</h4>
+                <GitBranch size={20} className="text-red" />
+                <h4 className="m-0 font-display">
+                  {selectedBranch ? 'Edit Facility Branch' : 'Add New Facility Branch'}
+                </h4>
               </div>
               <button className="btn text-muted p-1" onClick={() => setModalOpen(false)}>
                 <X size={20} />
@@ -455,26 +494,29 @@ const AdminBranches = () => {
 
             <form onSubmit={handleSubmit}>
               <div className="row g-3">
-                {/* Franchise Selection or Custom Typing */}
+                {/* Parent Gym Selection or Inline Creation */}
                 <div className="col-12">
                   <div className="d-flex justify-content-between align-items-center mb-1">
-                    <label className="form-label text-muted m-0 small">Parent Franchise *</label>
-                    <button
-                      type="button"
-                      className="btn btn-link p-0 text-decoration-none small text-red"
-                      onClick={() => setUseCustomGymName(!useCustomGymName)}
-                    >
-                      {useCustomGymName ? '← Select Existing Franchise' : '+ Or Enter Franchise Name'}
-                    </button>
+                    <label className="form-label text-muted m-0 small fw-bold">Parent Franchise Gym *</label>
+                    {!selectedBranch && (
+                      <button
+                        type="button"
+                        className="btn btn-link p-0 text-red text-decoration-none small"
+                        style={{ fontSize: '0.78rem' }}
+                        onClick={() => setIsCreatingNewGym(!isCreatingNewGym)}
+                      >
+                        {isCreatingNewGym ? '← Select Existing Gym' : '+ Create New Gym Inline'}
+                      </button>
+                    )}
                   </div>
 
-                  {useCustomGymName || gyms.length === 0 ? (
+                  {isCreatingNewGym ? (
                     <input
                       type="text"
                       className="input-athletic"
-                      placeholder="e.g. Ro-Fitness Downtown Franchise"
-                      value={formData.gymName}
-                      onChange={(e) => setFormData({ ...formData, gymName: e.target.value })}
+                      placeholder="e.g. Ro-Fitness Downtown Flagship"
+                      value={formData.customGymName}
+                      onChange={(e) => setFormData({ ...formData, customGymName: e.target.value })}
                       required
                     />
                   ) : (
@@ -482,22 +524,26 @@ const AdminBranches = () => {
                       className="input-athletic"
                       value={formData.gymId}
                       onChange={(e) => setFormData({ ...formData, gymId: e.target.value })}
-                      required
                     >
-                      <option value="">Select Parent Franchise</option>
-                      {gyms.map((g) => (
-                        <option key={g._id} value={g._id}>{g.name}</option>
-                      ))}
+                      {gyms.length === 0 ? (
+                        <option value="">Default Primary Gym (Auto-Provisioned)</option>
+                      ) : (
+                        gyms.map((g) => (
+                          <option key={g._id} value={g._id}>
+                            {g.name} ({g.city || 'Central'})
+                          </option>
+                        ))
+                      )}
                     </select>
                   )}
                 </div>
 
                 <div className="col-12 col-md-6">
-                  <label className="form-label text-muted small">Branch Location Name *</label>
+                  <label className="form-label text-muted small fw-bold">Branch Location Name *</label>
                   <input
                     type="text"
                     className="input-athletic"
-                    placeholder="e.g. Andheri West Mega Hub"
+                    placeholder="e.g. Bandra West Athletic Hub"
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                     required
@@ -505,40 +551,7 @@ const AdminBranches = () => {
                 </div>
 
                 <div className="col-12 col-md-6">
-                  <label className="form-label text-muted small">Branch Email</label>
-                  <input
-                    type="email"
-                    className="input-athletic"
-                    placeholder="branch@rofitness.com"
-                    value={formData.email}
-                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                  />
-                </div>
-
-                <div className="col-12 col-md-6">
-                  <label className="form-label text-muted small">Phone / Contact</label>
-                  <input
-                    type="text"
-                    className="input-athletic"
-                    placeholder="+91 98765 43210"
-                    value={formData.phone}
-                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                  />
-                </div>
-
-                <div className="col-12 col-md-6">
-                  <label className="form-label text-muted small">Max Member Capacity</label>
-                  <input
-                    type="number"
-                    className="input-athletic"
-                    placeholder="350"
-                    value={formData.capacity}
-                    onChange={(e) => setFormData({ ...formData, capacity: e.target.value })}
-                  />
-                </div>
-
-                <div className="col-12 col-md-6">
-                  <label className="form-label text-muted small">City *</label>
+                  <label className="form-label text-muted small fw-bold">City *</label>
                   <input
                     type="text"
                     className="input-athletic"
@@ -550,7 +563,60 @@ const AdminBranches = () => {
                 </div>
 
                 <div className="col-12 col-md-6">
-                  <label className="form-label text-muted small">State</label>
+                  <label className="form-label text-muted small fw-bold">Contact Phone</label>
+                  <input
+                    type="text"
+                    className="input-athletic"
+                    placeholder="+91 98765 43210"
+                    value={formData.phone}
+                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                  />
+                </div>
+
+                <div className="col-12 col-md-6">
+                  <label className="form-label text-muted small fw-bold">Branch Email</label>
+                  <input
+                    type="email"
+                    className="input-athletic"
+                    placeholder="branch@rofitness.com"
+                    value={formData.email}
+                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                  />
+                </div>
+
+                <div className="col-12 col-md-6">
+                  <label className="form-label text-muted small fw-bold">Opening Time</label>
+                  <input
+                    type="text"
+                    className="input-athletic"
+                    value={formData.openingTime}
+                    onChange={(e) => setFormData({ ...formData, openingTime: e.target.value })}
+                  />
+                </div>
+
+                <div className="col-12 col-md-6">
+                  <label className="form-label text-muted small fw-bold">Closing Time</label>
+                  <input
+                    type="text"
+                    className="input-athletic"
+                    value={formData.closingTime}
+                    onChange={(e) => setFormData({ ...formData, closingTime: e.target.value })}
+                  />
+                </div>
+
+                <div className="col-12">
+                  <label className="form-label text-muted small fw-bold">Full Street Address</label>
+                  <input
+                    type="text"
+                    className="input-athletic"
+                    placeholder="e.g. 4th Floor, Platinum Sports Complex, Linking Road"
+                    value={formData.address}
+                    onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+                  />
+                </div>
+
+                <div className="col-12 col-md-6">
+                  <label className="form-label text-muted small fw-bold">State / Region</label>
                   <input
                     type="text"
                     className="input-athletic"
@@ -561,36 +627,15 @@ const AdminBranches = () => {
                 </div>
 
                 <div className="col-12 col-md-6">
-                  <label className="form-label text-muted small">Opening Hours</label>
-                  <input
-                    type="text"
+                  <label className="form-label text-muted small fw-bold">Initial Status</label>
+                  <select
                     className="input-athletic"
-                    placeholder="06:00 AM"
-                    value={formData.openingTime}
-                    onChange={(e) => setFormData({ ...formData, openingTime: e.target.value })}
-                  />
-                </div>
-
-                <div className="col-12 col-md-6">
-                  <label className="form-label text-muted small">Closing Hours</label>
-                  <input
-                    type="text"
-                    className="input-athletic"
-                    placeholder="10:00 PM"
-                    value={formData.closingTime}
-                    onChange={(e) => setFormData({ ...formData, closingTime: e.target.value })}
-                  />
-                </div>
-
-                <div className="col-12">
-                  <label className="form-label text-muted small">Street Address</label>
-                  <input
-                    type="text"
-                    className="input-athletic"
-                    placeholder="Floor 2, Crystal Plaza, Link Road"
-                    value={formData.address}
-                    onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                  />
+                    value={formData.status}
+                    onChange={(e) => setFormData({ ...formData, status: e.target.value })}
+                  >
+                    <option value="ACTIVE">ACTIVE</option>
+                    <option value="INACTIVE">INACTIVE</option>
+                  </select>
                 </div>
               </div>
 
@@ -599,7 +644,7 @@ const AdminBranches = () => {
                   Cancel
                 </button>
                 <button type="submit" className="btn-primary-sm">
-                  {selectedBranch ? 'Save Branch' : 'Register Dynamic Branch'}
+                  {selectedBranch ? 'Update Facility' : 'Save & Integrate Branch'}
                 </button>
               </div>
             </form>

@@ -35,8 +35,7 @@ const GymOwnerLogin = () => {
     if (isAdminAuth) {
       navigate('/backoffice/dashboard', { replace: true });
     } else if (isAuthenticated) {
-      const hasPlan = Boolean(localStorage.getItem('gymSelectedPlan'));
-      navigate(hasPlan ? '/workspace' : '/select-plan', { replace: true });
+      navigate('/workspace', { replace: true });
     }
   }, [isAuthenticated, isAdminAuth, navigate]);
 
@@ -101,34 +100,34 @@ const GymOwnerLogin = () => {
         localStorage.setItem('token', token);
         dispatch(setCredentials({ user, token }));
 
+        // Ensure active plan exists in localStorage immediately
         if (!localStorage.getItem('gymSelectedPlan')) {
           localStorage.setItem(
             'gymSelectedPlan',
             JSON.stringify({
-              planName: '7 Days Free Trial',
-              maxBranches: 5,
-              maxMembers: 1500,
-              billingCycle: 'TRIAL',
+              planName: 'Starter Plan',
+              maxBranches: 1,
+              maxMembers: 500,
+              billingCycle: 'MONTHLY',
               price: 0,
-              isTrial: true,
               activatedAt: new Date().toISOString(),
             })
           );
         }
 
-        // Background non-blocking sync
-        gymOwnerApi.get('/api/owner/gym/profile').then((res) => {
-          if (res.data?.data?.planName) {
-            const p = res.data.data;
+        // Background profile sync
+        gymOwnerApi.get('/api/owner/gym/profile').then((gymRes) => {
+          if (gymRes.data?.data?.planName) {
+            const p = gymRes.data.data;
             localStorage.setItem(
               'gymSelectedPlan',
               JSON.stringify({
                 planName: p.planName,
-                maxBranches: p.maxBranches || 5,
-                maxMembers: p.maxMembers || 1500,
-                billingCycle: 'MONTHLY',
-                price: 0,
-                activatedAt: p.createdAt || new Date().toISOString(),
+                maxBranches: p.maxBranches || 1,
+                maxMembers: p.maxMembers || 500,
+                billingCycle: p.billingCycle || 'MONTHLY',
+                price: p.planPrice || 0,
+                activatedAt: p.planStartDate || p.createdAt || new Date().toISOString(),
               })
             );
           }

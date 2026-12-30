@@ -32,8 +32,7 @@ const GymOwnerRegister = () => {
     if (isAdminAuth) {
       navigate('/backoffice/dashboard', { replace: true });
     } else if (isAuthenticated) {
-      const hasPlan = Boolean(localStorage.getItem('gymSelectedPlan'));
-      navigate(hasPlan ? '/workspace' : '/select-plan', { replace: true });
+      navigate('/workspace', { replace: true });
     }
   }, [isAuthenticated, isAdminAuth, navigate]);
 

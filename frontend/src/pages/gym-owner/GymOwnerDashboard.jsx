@@ -218,7 +218,6 @@ const Dashboard = () => {
       if (result.isConfirmed) {
         localStorage.removeItem('token');
         localStorage.removeItem('isFirstTimeRegistration');
-        localStorage.removeItem('gymSelectedPlan');
         dispatch(clearAuth());
         Swal.fire({
           title: 'Logged Out',
@@ -496,7 +495,7 @@ const Dashboard = () => {
         email: '',
         password: '',
         phone: '',
-        branchId: branches[0]?._id || '',
+        branchId: '',
       });
     }
     setShowManagerModal(true);
@@ -1507,9 +1506,15 @@ const Dashboard = () => {
                           <td className="text-silver">{m.email}</td>
                           <td className="text-muted">{m.phone || 'N/A'}</td>
                           <td>
-                            <span className="badge badge-owner">
-                              <GitBranch size={12} className="me-1 inline" /> {m.branchName || 'All Branches'}
-                            </span>
+                            {m.branchId && m.branchName && m.branchName !== 'All Branches' ? (
+                              <span className="badge badge-owner">
+                                <GitBranch size={12} className="me-1 inline" /> {m.branchName}
+                              </span>
+                            ) : (
+                              <span className="badge bg-secondary bg-opacity-25 text-secondary border border-secondary border-opacity-25">
+                                Unassigned
+                              </span>
+                            )}
                           </td>
                           <td>
                             <button
@@ -2107,19 +2112,40 @@ const Dashboard = () => {
                 </div>
                 <div className="col-12">
                   <label className="label-athletic">Assign Gym Branch</label>
-                  <select
-                    className="input-athletic"
-                    style={{ paddingLeft: '14px' }}
-                    value={managerForm.branchId}
-                    onChange={(e) => setManagerForm({ ...managerForm, branchId: e.target.value })}
-                  >
-                    <option value="">All Branches</option>
-                    {branches.map((b) => (
-                      <option key={b._id} value={b._id}>
-                        {b.name} ({b.city})
-                      </option>
-                    ))}
-                  </select>
+                  {(() => {
+                    const availableBranches = branches.filter((b) => {
+                      const isCurrentManagersBranch =
+                        editingManager?.branchId && String(editingManager.branchId) === String(b._id);
+                      if (isCurrentManagersBranch) return true;
+                      const hasManagerOnBranch =
+                        Boolean(b.managerId) ||
+                        managers.some((m) => m.branchId && String(m.branchId) === String(b._id));
+                      return !hasManagerOnBranch;
+                    });
+
+                    return (
+                      <>
+                        <select
+                          className="input-athletic"
+                          style={{ paddingLeft: '14px' }}
+                          value={managerForm.branchId}
+                          onChange={(e) => setManagerForm({ ...managerForm, branchId: e.target.value })}
+                        >
+                          <option value="">Unassigned (No Branch)</option>
+                          {availableBranches.map((b) => (
+                            <option key={b._id} value={b._id}>
+                              {b.name} ({b.city})
+                            </option>
+                          ))}
+                        </select>
+                        {branches.length > 0 && availableBranches.length === 0 && (
+                          <small className="text-warning d-block mt-1" style={{ fontSize: '0.75rem' }}>
+                            All existing branches already have a manager assigned. You can still create this manager as Unassigned.
+                          </small>
+                        )}
+                      </>
+                    );
+                  })()}
                 </div>
 
                 <div className="col-12 mt-4 d-flex justify-content-end gap-2">

@@ -26,7 +26,7 @@ export const GuestRoute = ({ children }) => {
   }
 
   if (isAuthenticated || user) {
-    return <Navigate to="/workspace" replace />;
+    return <Navigate to={user?.role === 'BRANCH_MANAGER' ? "/manager/workspace" : "/workspace"} replace />;
   }
 
   return children;
@@ -34,7 +34,7 @@ export const GuestRoute = ({ children }) => {
 
 export const AdminGuestRoute = ({ children }) => {
   const { isAuthenticated: isAdminAuth, loading: adminLoading } = useSelector((state) => state.adminAuth);
-  const { isAuthenticated, loading } = useSelector((state) => state.auth);
+  const { isAuthenticated, user, loading } = useSelector((state) => state.auth);
 
   if (adminLoading || loading) {
     return (
@@ -55,7 +55,7 @@ export const AdminGuestRoute = ({ children }) => {
   }
 
   if (isAuthenticated) {
-    return <Navigate to="/workspace" replace />;
+    return <Navigate to={user?.role === 'BRANCH_MANAGER' ? "/manager/workspace" : "/workspace"} replace />;
   }
 
   return children;

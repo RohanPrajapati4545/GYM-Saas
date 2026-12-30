@@ -2,35 +2,31 @@ const mongoose = require("mongoose");
 
 const auditLogSchema = new mongoose.Schema(
   {
-    adminId: {
-      type: String,
-      default: "system",
-    },
-    adminName: {
-      type: String,
-      default: "Super Admin",
-    },
-    adminEmail: {
-      type: String,
-      default: "admin@gymsaas.com",
-    },
     action: {
       type: String,
       required: true,
       trim: true,
     },
-    module: {
+    category: {
       type: String,
-      enum: ["BRANCHES", "GYMS", "PLANS", "USERS", "SETTINGS", "CMS", "AUTH", "INQUIRIES", "SYSTEM"],
+      enum: ["GYM", "BRANCH", "USER", "PLAN", "SETTINGS", "CMS", "AUTH", "SECURITY", "SYSTEM"],
       default: "SYSTEM",
     },
-    target: {
+    adminEmail: {
+      type: String,
+      default: "admin@gymsaas.com",
+    },
+    adminName: {
+      type: String,
+      default: "Master Super Admin",
+    },
+    targetEntity: {
       type: String,
       default: "",
     },
     targetId: {
       type: String,
-      default: null,
+      default: "",
     },
     details: {
       type: mongoose.Schema.Types.Mixed,
@@ -42,7 +38,7 @@ const auditLogSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ["SUCCESS", "WARNING", "FAILED"],
+      enum: ["SUCCESS", "FAILED", "WARNING", "INFO"],
       default: "SUCCESS",
     },
   },
@@ -52,9 +48,7 @@ const auditLogSchema = new mongoose.Schema(
 );
 
 auditLogSchema.index({ createdAt: -1 });
-auditLogSchema.index({ module: 1 });
+auditLogSchema.index({ category: 1 });
 auditLogSchema.index({ action: 1 });
-auditLogSchema.index({ adminEmail: 1 });
 
 module.exports = mongoose.model("AuditLog", auditLogSchema);
-

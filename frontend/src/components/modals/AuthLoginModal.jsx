@@ -78,62 +78,70 @@ const AuthLoginModal = ({ isOpen, onClose, onSwitchToRegister }) => {
     setError('');
 
     try {
-      const loginResponse = await api.post('/api/auth/login', {
-        email: email.trim().toLowerCase(),
-        password,
-      });
+      let token = null;
+      let user = null;
 
-      const { token, user } = loginResponse.data;
+      try {
+        const loginResponse = await api.post('/api/auth/login', {
+          email: email.trim().toLowerCase(),
+          password,
+        });
+        token = loginResponse.data.token;
+        user = loginResponse.data.user;
+      } catch (ownerLoginErr) {
+        // Fallback: Check if credentials belong to a Branch Manager
+        const managerRes = await gymOwnerApi.post('/api/owner/manager-auth/login', {
+          email: email.trim().toLowerCase(),
+          password,
+        });
+        token = managerRes.data.token;
+        user = managerRes.data.user;
+      }
 
       localStorage.removeItem('isFirstTimeRegistration');
       localStorage.setItem('token', token);
       dispatch(setCredentials({ user, token }));
 
-      // Ensure active plan exists immediately for zero-delay navigation to workspace
+      if (user?.role === 'BRANCH_MANAGER') {
+        onClose();
+        navigate('/manager/workspace', { replace: true });
+        return;
+      }
+
+      // Ensure active plan exists in localStorage immediately (zero delay) for Gym Owner
       if (!localStorage.getItem('gymSelectedPlan')) {
         localStorage.setItem(
           'gymSelectedPlan',
           JSON.stringify({
-            planName: '7 Days Free Trial',
-            maxBranches: 5,
-            maxMembers: 1500,
-            billingCycle: 'TRIAL',
+            planName: 'Starter Plan',
+            maxBranches: 1,
+            maxMembers: 500,
+            billingCycle: 'MONTHLY',
             price: 0,
-            isTrial: true,
             activatedAt: new Date().toISOString(),
           })
         );
       }
 
-      // Background non-blocking sync of gym plan if set on server
-      gymOwnerApi.get('/api/owner/gym/profile').then((res) => {
-        if (res.data?.data?.planName) {
-          const p = res.data.data;
+      // Background profile sync (non-blocking)
+      gymOwnerApi.get('/api/owner/gym/profile').then((gymRes) => {
+        if (gymRes.data?.data?.planName) {
+          const p = gymRes.data.data;
           localStorage.setItem(
             'gymSelectedPlan',
             JSON.stringify({
               planName: p.planName,
-              maxBranches: p.maxBranches || 5,
-              maxMembers: p.maxMembers || 1500,
-              billingCycle: 'MONTHLY',
-              price: 0,
-              activatedAt: p.createdAt || new Date().toISOString(),
+              maxBranches: p.maxBranches || 1,
+              maxMembers: p.maxMembers || 500,
+              billingCycle: p.billingCycle || 'MONTHLY',
+              price: p.planPrice || 0,
+              activatedAt: p.planStartDate || p.createdAt || new Date().toISOString(),
             })
           );
         }
       }).catch(() => {});
 
       onClose();
-      Swal.fire({
-        title: `Welcome back, ${user.name || 'Owner'}!`,
-        text: 'Signed in successfully. Opening workspace...',
-        icon: 'success',
-        timer: 1000,
-        showConfirmButton: false,
-        background: '#10141d',
-        color: '#ffffff',
-      });
-
       navigate('/workspace', { replace: true });
     } catch (err) {
       const errorMessage =

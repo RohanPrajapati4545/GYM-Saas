@@ -43,14 +43,24 @@ const createBranchManager = async (req, res) => {
 
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    let branchName = "All Branches";
+    let branchName = "Unassigned";
     let assignedBranch = null;
 
-    if (branchId) {
+    if (branchId && String(branchId).trim() !== "") {
       assignedBranch = await Branch.findOne({ _id: branchId, gymId, isDeleted: false });
-      if (assignedBranch) {
-        branchName = assignedBranch.name;
+      if (!assignedBranch) {
+        return res.status(404).json({ success: false, message: "Selected branch not found" });
       }
+
+      const existingBranchManager = await BranchManager.findOne({ branchId: assignedBranch._id, gymId });
+      if (assignedBranch.managerId || existingBranchManager) {
+        return res.status(409).json({
+          success: false,
+          message: "This branch already has a manager assigned. Only one manager can be assigned per branch.",
+        });
+      }
+
+      branchName = assignedBranch.name;
     }
 
     const manager = await BranchManager.create({
@@ -121,27 +131,51 @@ const updateBranchManager = async (req, res) => {
     }
 
     if (branchId !== undefined) {
-      // Unlink old branch
-      if (manager.branchId) {
+      const normalizedBranchId = branchId && String(branchId).trim() !== "" ? String(branchId).trim() : null;
+      let newAssignedBranch = null;
+
+      if (normalizedBranchId) {
+        newAssignedBranch = await Branch.findOne({ _id: normalizedBranchId, gymId, isDeleted: false });
+        if (!newAssignedBranch) {
+          return res.status(404).json({ success: false, message: "Selected branch not found" });
+        }
+
+        const otherManager = await BranchManager.findOne({
+          branchId: newAssignedBranch._id,
+          gymId,
+          _id: { $ne: id },
+        });
+        const branchTakenByOther =
+          (newAssignedBranch.managerId && String(newAssignedBranch.managerId) !== String(id)) || Boolean(otherManager);
+
+        if (branchTakenByOther) {
+          return res.status(409).json({
+            success: false,
+            message: "This branch already has a manager assigned. Only one manager can be assigned per branch.",
+          });
+        }
+      }
+
+      // Unlink old branch if it's different or being unassigned
+      if (manager.branchId && String(manager.branchId) !== String(normalizedBranchId || "")) {
         await Branch.findByIdAndUpdate(manager.branchId, {
           managerId: null,
           managerName: "Unassigned",
         });
       }
 
-      if (branchId) {
-        const assignedBranch = await Branch.findOne({ _id: branchId, gymId, isDeleted: false });
-        if (assignedBranch) {
-          manager.branchId = assignedBranch._id;
-          manager.branchName = assignedBranch.name;
-          assignedBranch.managerId = manager._id;
-          assignedBranch.managerName = manager.name;
-          await assignedBranch.save();
-        }
+      if (newAssignedBranch) {
+        manager.branchId = newAssignedBranch._id;
+        manager.branchName = newAssignedBranch.name;
+        newAssignedBranch.managerId = manager._id;
+        newAssignedBranch.managerName = manager.name;
+        await newAssignedBranch.save();
       } else {
         manager.branchId = null;
-        manager.branchName = "All Branches";
+        manager.branchName = "Unassigned";
       }
+    } else if (name && manager.branchId) {
+      await Branch.findByIdAndUpdate(manager.branchId, { managerName: manager.name });
     }
 
     await manager.save();
