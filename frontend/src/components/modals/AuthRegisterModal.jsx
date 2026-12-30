@@ -24,6 +24,7 @@ import {
   CreditCard,
   Check,
 } from 'lucide-react';
+import OAuthButtons from '../OAuthButtons';
 import Swal from 'sweetalert2';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -579,11 +580,11 @@ const AuthRegisterModal = ({ isOpen, onClose, onSwitchToLogin, preselectedPlan =
           width: '100%',
           maxHeight: '90vh',
           overflowY: 'auto',
-          backgroundColor: '#0f1420',
-          border: '1px solid rgba(255, 255, 255, 0.12)',
+          backgroundColor: '#000000',
+          border: 'none',
           borderRadius: '16px',
           padding: currentStep === 'SELECT_PLAN' ? '1.25rem 1.4rem' : '1.75rem 2rem',
-          boxShadow: '0 25px 60px rgba(0, 0, 0, 0.9), 0 0 35px rgba(255, 42, 42, 0.15)',
+          boxShadow: '0 25px 60px rgba(0, 0, 0, 0.95)',
           transition: 'all 0.25s ease',
         }}
         onClick={(e) => e.stopPropagation()}
@@ -592,11 +593,11 @@ const AuthRegisterModal = ({ isOpen, onClose, onSwitchToLogin, preselectedPlan =
         <button
           type="button"
           onClick={onClose}
-          className="btn text-muted position-absolute top-0 end-0 m-3 p-1 rounded-circle border-0 d-flex align-items-center justify-content-center"
-          style={{ width: '32px', height: '32px', background: 'rgba(255,255,255,0.06)' }}
+          className="btn position-absolute top-0 end-0 m-3 p-1 rounded-circle border-0 d-flex align-items-center justify-content-center"
+          style={{ width: '32px', height: '32px', background: 'rgba(255,255,255,0.14)', color: '#ffffff' }}
           aria-label="Close Modal"
         >
-          <X size={16} className="text-silver hover-red" />
+          <X size={18} color="#ffffff" />
         </button>
 
         {/* ==================== STEP 1: REGISTRATION (ACCOUNT & GYM DETAILS) ==================== */}
@@ -621,8 +622,8 @@ const AuthRegisterModal = ({ isOpen, onClose, onSwitchToLogin, preselectedPlan =
                 <h3 className="fw-bold text-white m-0 fs-5" style={{ letterSpacing: '-0.02em' }}>
                   Register Gym & Owner Account
                 </h3>
-                <p className="text-muted m-0 small" style={{ fontSize: '0.8rem' }}>
-                  Complete your basic owner and facility profile to start your 14-day trial
+                <p className="m-0 small" style={{ color: '#e2e8f0', fontSize: '0.8rem' }}>
+                  Complete your basic owner and facility profile to start your 7-day trial
                 </p>
               </div>
             </div>
@@ -953,9 +954,9 @@ const AuthRegisterModal = ({ isOpen, onClose, onSwitchToLogin, preselectedPlan =
                   <span
                     className="badge d-inline-flex align-items-center gap-1"
                     style={{
-                      background: 'rgba(34, 197, 94, 0.15)',
-                      border: '1px solid rgba(34, 197, 94, 0.4)',
-                      color: '#4ade80',
+                      background: 'rgba(255, 42, 42, 0.15)',
+                      border: '1px solid rgba(255, 42, 42, 0.4)',
+                      color: '#ffffff',
                       fontSize: '0.68rem',
                       fontWeight: '700',
                       letterSpacing: '0.04em',
@@ -967,7 +968,7 @@ const AuthRegisterModal = ({ isOpen, onClose, onSwitchToLogin, preselectedPlan =
                   </span>
                 </div>
 
-                <p className="text-muted small mb-2" style={{ fontSize: '0.78rem' }}>
+                <p className="small mb-2" style={{ color: '#cbd5e1', fontSize: '0.78rem' }}>
                   Choose your plan below. The <strong className="text-white">7 Days Free Trial</strong> gives you instant access to all 65+ admin modules with ₹0 payment.
                 </p>
 
@@ -989,17 +990,17 @@ const AuthRegisterModal = ({ isOpen, onClose, onSwitchToLogin, preselectedPlan =
                           cursor: 'pointer',
                           background: isSelected
                             ? isTrial
-                              ? 'linear-gradient(90deg, rgba(34, 197, 94, 0.14) 0%, rgba(15, 20, 32, 0.95) 100%)'
-                              : 'linear-gradient(90deg, rgba(255, 42, 42, 0.14) 0%, rgba(15, 20, 32, 0.95) 100%)'
-                            : 'rgba(255, 255, 255, 0.03)',
+                              ? 'linear-gradient(90deg, rgba(255, 42, 42, 0.16) 0%, #000000 100%)'
+                              : 'linear-gradient(90deg, rgba(255, 42, 42, 0.16) 0%, #000000 100%)'
+                            : '#000000',
                           border: isSelected
                             ? isTrial
-                              ? '1.5px solid #22c55e'
+                              ? '1.5px solid #ff2a2a'
                               : '1.5px solid #ff2a2a'
                             : '1px solid rgba(255, 255, 255, 0.08)',
                           boxShadow: isSelected
                             ? isTrial
-                              ? '0 0 15px rgba(34, 197, 94, 0.2)'
+                              ? '0 0 15px rgba(255, 42, 42, 0.2)'
                               : '0 0 15px rgba(255, 42, 42, 0.2)'
                             : 'none',
                         }}
@@ -1013,12 +1014,12 @@ const AuthRegisterModal = ({ isOpen, onClose, onSwitchToLogin, preselectedPlan =
                               height: '20px',
                               border: isSelected
                                 ? isTrial
-                                  ? '2px solid #22c55e'
+                                  ? '2px solid #ff2a2a'
                                   : '2px solid #ff2a2a'
                                 : '2px solid rgba(255, 255, 255, 0.3)',
                               background: isSelected
                                 ? isTrial
-                                  ? '#22c55e'
+                                  ? '#ff2a2a'
                                   : '#ff2a2a'
                                 : 'transparent',
                             }}
@@ -1035,7 +1036,7 @@ const AuthRegisterModal = ({ isOpen, onClose, onSwitchToLogin, preselectedPlan =
                                 <span
                                   className="badge"
                                   style={{
-                                    background: '#22c55e',
+                                    background: '#ff2a2a',
                                     color: '#000',
                                     fontWeight: '800',
                                     fontSize: '0.62rem',
@@ -1061,7 +1062,7 @@ const AuthRegisterModal = ({ isOpen, onClose, onSwitchToLogin, preselectedPlan =
                                 </span>
                               ) : null}
                             </div>
-                            <p className="text-muted m-0 small" style={{ fontSize: '0.75rem' }}>
+                            <p className="m-0 small" style={{ color: '#cbd5e1', fontSize: '0.75rem' }}>
                               {isTrial
                                 ? 'All 65+ Modules Active • Valid for 7 Days • No Card Required'
                                 : plan.description || `${plan.maxBranches} Branch • Up to ${plan.maxMembers} Members`}
@@ -1117,8 +1118,10 @@ const AuthRegisterModal = ({ isOpen, onClose, onSwitchToLogin, preselectedPlan =
               </button>
             </form>
 
+            <OAuthButtons labelPrefix="Continue with" />
+
             <div className="text-center mt-3 pt-3 border-top border-dark">
-              <p className="m-0 text-muted" style={{ fontSize: '0.82rem' }}>
+              <p className="m-0" style={{ color: '#cbd5e1', fontSize: '0.82rem' }}>
                 Already registered?{' '}
                 <button
                   type="button"
@@ -1137,7 +1140,6 @@ const AuthRegisterModal = ({ isOpen, onClose, onSwitchToLogin, preselectedPlan =
         {currentStep === 'SELECT_PLAN' && (
           <div className="text-center">
             <div className="d-flex align-items-center justify-content-center gap-1 mb-1">
-              <Sparkles size={16} className="text-red" />
               <span className="badge bg-danger text-white px-2.5 py-0.5 text-uppercase" style={{ fontSize: '0.68rem', letterSpacing: '0.05em' }}>
                 Step 2 of 2: Select SaaS Tier
               </span>
@@ -1224,7 +1226,7 @@ const AuthRegisterModal = ({ isOpen, onClose, onSwitchToLogin, preselectedPlan =
                         </p>
 
                         <div className="my-1.5">
-                          <span className="fs-4 fw-bold text-white">${price}</span>
+                          <span className="fs-4 fw-bold text-white">₹{price}</span>
                           <span className="text-muted small" style={{ fontSize: '0.72rem' }}>{durationSuffix}</span>
                         </div>
 

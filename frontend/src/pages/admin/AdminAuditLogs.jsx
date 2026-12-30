@@ -168,7 +168,7 @@ const AdminAuditLogs = () => {
       case 'USER':
         return '#3b82f6';
       case 'PLAN':
-        return '#10b981';
+        return '#ff2a2a';
       case 'SECURITY':
       case 'AUTH':
         return '#ef4444';

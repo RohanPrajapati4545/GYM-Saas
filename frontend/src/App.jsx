@@ -15,6 +15,7 @@ import AdminLayout from './layouts/AdminLayout';
 import ScrollToTop from './components/ScrollToTop';
 
 import Landing from './pages/Landing';
+import OAuthCallback from './pages/OAuthCallback';
 import {
   GymOwnerLogin as Login,
   GymOwnerRegister as Register,
@@ -115,6 +116,7 @@ function App() {
         />
         <Route path="/login" element={<Navigate to="/" replace />} />
         <Route path="/register" element={<Navigate to="/" replace />} />
+        <Route path="/oauth-callback" element={<OAuthCallback />} />
 
         <Route
           path="/select-plan"

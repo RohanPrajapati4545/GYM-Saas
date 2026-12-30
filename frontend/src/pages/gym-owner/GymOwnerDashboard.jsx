@@ -4,6 +4,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { clearAuth } from '../../store/slices/authSlice';
 import DynamicLogo from '../../components/DynamicLogo';
 import gymOwnerApi from '../../services/gymOwnerApi';
+import OAuthOnboardingModal from '../../components/modals/OAuthOnboardingModal';
 import Swal from 'sweetalert2';
 import {
   LayoutDashboard,
@@ -199,6 +200,7 @@ const Dashboard = () => {
   // Plan Renewal & Trial States
   const [availablePlans, setAvailablePlans] = useState([]);
   const [showRenewModal, setShowRenewModal] = useState(false);
+  const [showOAuthOnboarding, setShowOAuthOnboarding] = useState(false);
   const [renewingPlanId, setRenewingPlanId] = useState(null);
   const [renewCycle, setRenewCycle] = useState('monthly');
 
@@ -274,6 +276,11 @@ const Dashboard = () => {
       if (gymRes.status === 'fulfilled' && gymRes.value.data?.success) {
         const gymData = gymRes.value.data.data;
         setGymProfile(gymData);
+        if (!gymData.isConfigured || !gymData.name?.trim()) {
+          setShowOAuthOnboarding(true);
+        } else {
+          setShowOAuthOnboarding(false);
+        }
         setGymForm({
           name: gymData.name || '',
           email: gymData.email || '',
@@ -998,15 +1005,14 @@ const Dashboard = () => {
                 </div>
               </div>
               <div className="d-flex align-items-center gap-2 mt-2 mt-sm-0">
-                <button
-                  type="button"
-                  className="btn btn-sm btn-warning text-dark px-3 py-1 fw-bold d-flex align-items-center gap-1"
-                  style={{ fontSize: '0.82rem', borderRadius: '6px' }}
-                  onClick={() => setShowRenewModal(true)}
-                >
-                  <Sparkles size={14} />
-                  <span>Upgrade / Renew Plan</span>
-                </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-warning text-dark px-3 py-1 fw-bold d-flex align-items-center gap-1"
+                    style={{ fontSize: '0.82rem', borderRadius: '6px' }}
+                    onClick={() => setShowRenewModal(true)}
+                  >
+                    <span>Upgrade / Renew Plan</span>
+                  </button>
               </div>
             </div>
           )}
@@ -1637,7 +1643,7 @@ const Dashboard = () => {
                             <span className="badge badge-secondary">{m.branchName}</span>
                           </td>
                           <td>
-                            <span className="badge badge-owner">${m.amountPaid} • {m.planType}</span>
+                            <span className="badge badge-owner">₹{m.amountPaid} • {m.planType}</span>
                           </td>
                           <td>
                             <span className="info-code">{m.rfidTag}</span>
@@ -2273,15 +2279,15 @@ const Dashboard = () => {
                       });
                     }}
                   >
-                    <option value="MONTHLY">Monthly Standard ($49 / 30 Days)</option>
-                    <option value="QUARTERLY">Quarterly HIIT ($129 / 90 Days)</option>
-                    <option value="ANNUAL">Annual VIP All-Access ($399 / 365 Days)</option>
-                    <option value="VIP_PASS">Personal Training Pass ($249 / 30 Days)</option>
-                    <option value="TRIAL">Single Day Pass ($10 / 1 Day)</option>
+                    <option value="MONTHLY">Monthly Standard (₹49 / 30 Days)</option>
+                    <option value="QUARTERLY">Quarterly HIIT (₹129 / 90 Days)</option>
+                    <option value="ANNUAL">Annual VIP All-Access (₹399 / 365 Days)</option>
+                    <option value="VIP_PASS">Personal Training Pass (₹249 / 30 Days)</option>
+                    <option value="TRIAL">Single Day Pass (₹10 / 1 Day)</option>
                   </select>
                 </div>
                 <div className="col-12 col-md-6">
-                  <label className="label-athletic">Amount Paid ($)</label>
+                  <label className="label-athletic">Amount Paid (₹)</label>
                   <input
                     type="number"
                     className="input-athletic"
@@ -2581,6 +2587,14 @@ const Dashboard = () => {
           </div>
         </div>
       )}
+      {/* Post-OAuth Onboarding Popup for New Google / GitHub Sign-ups */}
+      <OAuthOnboardingModal
+        isOpen={showOAuthOnboarding}
+        onComplete={() => {
+          setShowOAuthOnboarding(false);
+          loadData();
+        }}
+      />
     </div>
   );
 };

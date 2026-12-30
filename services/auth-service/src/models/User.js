@@ -20,7 +20,27 @@ const userSchema = new mongoose.Schema(
     },
     password: {
       type: String,
-      required: [true, "Password is required"],
+      required: [
+        function () {
+          return this.authProvider === "LOCAL" || !this.authProvider;
+        },
+        "Password is required",
+      ],
+      default: null,
+    },
+    authProvider: {
+      type: String,
+      enum: ["LOCAL", "GOOGLE", "GITHUB"],
+      default: "LOCAL",
+    },
+    oauthId: {
+      type: String,
+      default: null,
+      index: true,
+    },
+    avatar: {
+      type: String,
+      default: "",
     },
     role: {
       type: String,

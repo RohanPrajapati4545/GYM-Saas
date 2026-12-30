@@ -25,6 +25,8 @@ const formatUserResponse = (user) => {
     name: user.name,
     email: user.email,
     phone: user.phone || '',
+    avatar: user.avatar || '',
+    authProvider: user.authProvider || 'LOCAL',
     role: user.role,
     tenantId: user.tenantId,
     branchId: user.branchId,
@@ -116,6 +118,12 @@ const login = async (req, res) => {
       return res.status(401).json({ message: "Invalid email or password" });
     }
 
+    if (!user.password) {
+      return res.status(400).json({
+        message: `This account is linked with ${user.authProvider || "OAuth"}. Please click "Continue with ${user.authProvider === "GITHUB" ? "GitHub" : "Google"}" to sign in.`,
+      });
+    }
+
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
       return res.status(401).json({ message: "Invalid email or password" });
@@ -152,4 +160,6 @@ module.exports = {
   register,
   login,
   getMe,
+  generateToken,
+  formatUserResponse,
 };

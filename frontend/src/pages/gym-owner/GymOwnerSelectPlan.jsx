@@ -230,7 +230,7 @@ const GymOwnerSelectPlan = () => {
             <strong>Plan Tier:</strong> <span style="color:#ff4444; font-weight:700;">${plan.name}</span>
           </p>
           <p style="margin-bottom:6px;">
-            <strong>Price:</strong> <span style="color:#ffffff; font-weight:700;">$${price}/month</span> (${cycleLabel})
+            <strong>Price:</strong> <span style="color:#ffffff; font-weight:700;">₹${price}/month</span> (${cycleLabel})
           </p>
           <p style="margin-bottom:0; color:#94a3b8; font-size:0.85rem;">
             Includes 14-day free trial. Do you want to proceed and activate this plan?
@@ -324,7 +324,6 @@ const GymOwnerSelectPlan = () => {
               letterSpacing: '0.06em',
             }}
           >
-            <Sparkles size={14} />
             <span>STEP 2 OF 2: CHOOSE YOUR SUBSCRIPTION PLAN</span>
           </div>
 
@@ -355,7 +354,7 @@ const GymOwnerSelectPlan = () => {
               <span
                 className="badge ms-2"
                 style={{
-                  background: '#22c55e',
+                  background: '#ff2a2a',
                   color: '#000',
                   fontSize: '0.7rem',
                   fontWeight: '800',
@@ -433,7 +432,7 @@ const GymOwnerSelectPlan = () => {
                     </p>
 
                     <div className={`plan-price my-3 ${plan.isPopular ? 'text-red' : 'text-white'}`}>
-                      ${price}
+                      ₹{price}
                       <span className="text-silver fs-6">
                         {durationSuffix} {billingCycle === 'yearly' && !plan.durationDays && '(billed annually)'}
                       </span>
@@ -491,13 +490,13 @@ const GymOwnerSelectPlan = () => {
         <div className="mt-5 text-center">
           <div className="d-inline-flex flex-wrap align-items-center justify-content-center p-3 rounded-pill bg-dark border border-dark text-muted fs-7 gap-3 mb-3">
             <span className="d-flex align-items-center gap-1 text-silver">
-              <ShieldCheck size={15} color="#22c55e" /> 14-Day Free Access
+              <ShieldCheck size={15} color="#ff2a2a" /> 14-Day Free Access
             </span>
             <span className="d-flex align-items-center gap-1 text-silver">
-              <CheckCircle2 size={15} color="#22c55e" /> No Credit Card Required Today
+              <CheckCircle2 size={15} color="#ff2a2a" /> No Credit Card Required Today
             </span>
             <span className="d-flex align-items-center gap-1 text-silver">
-              <Zap size={15} color="#22c55e" /> Instant Dashboard Activation
+              <Zap size={15} color="#ff2a2a" /> Instant Dashboard Activation
             </span>
           </div>
 

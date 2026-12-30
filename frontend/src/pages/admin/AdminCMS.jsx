@@ -130,7 +130,7 @@ const AdminCMS = () => {
 
         <div className="content-card mb-4">
           <h4 className="font-display border-bottom border-dark pb-2 mb-3 d-flex align-items-center gap-2">
-            <Sparkles size={20} className="text-red" /> Hero Header Section
+            Hero Header Section
           </h4>
           <div className="row g-3">
             <div className="col-12 col-md-4">

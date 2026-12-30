@@ -470,7 +470,7 @@ const Landing = () => {
     { value: '500+', label: 'Active Gym Franchises' },
     { value: '1.2M+', label: 'Monthly Check-ins' },
     { value: '99.98%', label: 'Cloud Uptime SLA' },
-    { value: '$45M+', label: 'Dues Processed' },
+    { value: '₹45Cr+', label: 'Dues Processed' },
   ];
 
   const pricing = landingCMS?.pricing || [];
@@ -561,7 +561,7 @@ const Landing = () => {
                   setIsRegisterModalOpen(true);
                 }}
               >
-                <span>Book Free Demo</span>
+                <span>Free 7 Days</span>
                 <ArrowRight size={16} />
               </button>
             </>
@@ -652,7 +652,7 @@ const Landing = () => {
                       setIsRegisterModalOpen(true);
                     }}
                   >
-                    <span>Book Free Demo</span>
+                    <span>Free 7 Days</span>
                     <ArrowRight size={16} />
                   </button>
                 </>
@@ -681,7 +681,6 @@ const Landing = () => {
 
         <div className="position-relative z-2 text-center px-2 py-3">
           <div className="hero-brand-pill mx-auto mb-3">
-            <span className="hero-brand-pill-dot"></span>
             <span>{landingCMS?.hero?.badge || 'ALL-IN-ONE GYM SAAS PLATFORM'}</span>
           </div>
 
@@ -739,7 +738,6 @@ const Landing = () => {
               onClick={() => setIsLoginModalOpen(true)}
               className="btn-hero-secondary justify-content-center w-100 py-2.5"
             >
-              <Sparkles size={16} className="text-red" />
               <span>Owner Sign In</span>
             </button>
           </div>
@@ -786,7 +784,6 @@ const Landing = () => {
                     className={`hero-slide-text-item ${isActive ? 'active' : ''}`}
                   >
                     <div className="hero-brand-pill">
-                      <span className="hero-brand-pill-dot"></span>
                       <span>{itemBadge}</span>
                     </div>
 
@@ -818,7 +815,6 @@ const Landing = () => {
                       </button>
 
                       <a href={itemSecondaryLink} className="btn-hero-secondary">
-                        <Sparkles size={18} className="text-red" />
                         <span>{itemSecondaryText}</span>
                       </a>
                     </div>
@@ -1032,7 +1028,7 @@ const Landing = () => {
                   <div className="mb-3">
                     <div className="d-flex justify-content-between align-items-center mb-1">
                       <label className="fw-bold text-white fs-6">Average Monthly Fee / Member</label>
-                      <span className="badge badge-red">${calcFee} / mo</span>
+                      <span className="badge badge-red">₹{calcFee} / mo</span>
                     </div>
                     <input
                       type="range"
@@ -1044,13 +1040,13 @@ const Landing = () => {
                       className="roi-slider"
                     />
                     <div className="d-flex justify-content-between text-muted fs-7 mt-1">
-                      <span>$15/mo</span>
-                      <span>$180/mo</span>
+                      <span>₹15/mo</span>
+                      <span>₹180/mo</span>
                     </div>
                   </div>
 
                   <div className="p-3 rounded bg-dark border border-secondary text-silver fs-7">
-                    💡 <strong>Pro Insight:</strong> Automating WhatsApp payment reminders & locking turnstiles upon expiration recovers an average of <strong>14% to 18%</strong> in uncollected membership dues.
+                    <strong>Pro Insight:</strong> Automating WhatsApp payment reminders & locking turnstiles upon expiration recovers an average of <strong>14% to 18%</strong> in uncollected membership dues.
                   </div>
                 </div>
 
@@ -1061,7 +1057,7 @@ const Landing = () => {
                       <div className="roi-metric-box" style={{ borderColor: 'rgba(255,42,42,0.4)', background: 'rgba(255,42,42,0.06)' }}>
                         <div className="text-muted fs-7 text-uppercase fw-bold mb-1">Monthly Gross Subscription Pool</div>
                         <div className="fs-2 fw-bold font-hero text-white">
-                          ${estimatedMonthlyRevenue.toLocaleString()}
+                          ₹{estimatedMonthlyRevenue.toLocaleString()}
                           <span className="fs-7 text-muted font-main"> / month</span>
                         </div>
                       </div>
@@ -1071,7 +1067,7 @@ const Landing = () => {
                       <div className="roi-metric-box">
                         <div className="text-muted fs-7 text-uppercase fw-bold mb-1">Prevented Leakage</div>
                         <div className="fs-4 fw-bold font-hero text-red">
-                          +${estimatedRecoveredRevenue.toLocaleString()}
+                          +₹{estimatedRecoveredRevenue.toLocaleString()}
                         </div>
                         <div className="text-muted fs-7">Estimated recovery / mo</div>
                       </div>
@@ -1132,7 +1128,7 @@ const Landing = () => {
               <span
                 className="badge ms-2"
                 style={{
-                  background: '#22c55e',
+                  background: '#ff2a2a',
                   color: '#000',
                   fontSize: '0.68rem',
                   fontWeight: '800',
@@ -1295,7 +1291,7 @@ const Landing = () => {
                     </p>
 
                     <div className={`plan-price my-3 ${isFeatured ? 'text-red' : ''}`}>
-                      ${currentDisplayPrice}
+                      ₹{currentDisplayPrice}
                       <span className={isFeatured ? 'text-silver' : ''}>
                         {durationSuffix} {pricingCycle === 'yearly' && !plan.durationDays && '(billed annually)'}
                       </span>
@@ -1308,7 +1304,7 @@ const Landing = () => {
                         background: isFeatured ? 'rgba(255,42,42,0.08)' : '#10141d',
                       }}
                     >
-                      📍 <strong>{branchesText}</strong> • <strong>{membersText}</strong>
+                      <strong>{branchesText}</strong> • <strong>{membersText}</strong>
                     </div>
 
                     <ul className="plan-features">
@@ -1323,11 +1319,7 @@ const Landing = () => {
                               isPlusHeader ? 'fw-semibold text-white' : ''
                             }`}
                           >
-                            {isPlusHeader ? (
-                              <Sparkles size={15} color="#ff2a2a" />
-                            ) : (
-                              <CheckCircle2 size={15} color="#ff2a2a" />
-                            )}
+                            <CheckCircle2 size={15} color="#ff2a2a" />
                             <span>{feature}</span>
                           </li>
                         );
@@ -1369,16 +1361,16 @@ const Landing = () => {
           <div className="col-12 col-lg-9">
             <div className="d-flex flex-wrap align-items-center justify-content-around p-3 rounded-pill bg-dark border border-dark text-center text-muted fs-7 gap-2">
               <span className="d-flex align-items-center gap-1 text-silver">
-                <CheckCircle2 size={14} color="#22c55e" /> 14-Day Full Free Access
+                <CheckCircle2 size={14} color="#ff2a2a" /> 14-Day Full Free Access
               </span>
               <span className="d-flex align-items-center gap-1 text-silver">
-                <CheckCircle2 size={14} color="#22c55e" /> No Credit Card Required
+                <CheckCircle2 size={14} color="#ff2a2a" /> No Credit Card Required
               </span>
               <span className="d-flex align-items-center gap-1 text-silver">
-                <CheckCircle2 size={14} color="#22c55e" /> Plug-and-Play Hardware Setup
+                <CheckCircle2 size={14} color="#ff2a2a" /> Plug-and-Play Hardware Setup
               </span>
               <span className="d-flex align-items-center gap-1 text-silver">
-                <CheckCircle2 size={14} color="#22c55e" /> Cancel Anytime
+                <CheckCircle2 size={14} color="#ff2a2a" /> Cancel Anytime
               </span>
             </div>
           </div>
@@ -1424,7 +1416,7 @@ const Landing = () => {
                   ))}
                 </div>
                 <p className="text-silver fs-6" style={{ lineHeight: 1.55 }}>
-                  "The automated WhatsApp renewal notifications alone recovered over $4,000 in overdue fees in the very first month. Trainer commission tracking is flawless."
+                  "The automated WhatsApp renewal notifications alone recovered over ₹4,000 in overdue fees in the very first month. Trainer commission tracking is flawless."
                 </p>
               </div>
               <div className="pt-2 border-top border-dark mt-3">

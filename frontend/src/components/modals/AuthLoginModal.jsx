@@ -1,12 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { useDispatch } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
-import { setCredentials, setUser } from '../../store/slices/authSlice';
+import { setCredentials } from '../../store/slices/authSlice';
 import api from '../../services/api';
 import gymOwnerApi from '../../services/gymOwnerApi';
 import {
   Lock,
-  Mail,
   Eye,
   EyeOff,
   ArrowRight,
@@ -14,7 +13,7 @@ import {
   Loader2,
   X,
 } from 'lucide-react';
-import Swal from 'sweetalert2';
+import OAuthButtons from '../OAuthButtons';
 
 const AuthLoginModal = ({ isOpen, onClose, onSwitchToRegister }) => {
   const dispatch = useDispatch();
@@ -124,22 +123,25 @@ const AuthLoginModal = ({ isOpen, onClose, onSwitchToRegister }) => {
       }
 
       // Background profile sync (non-blocking)
-      gymOwnerApi.get('/api/owner/gym/profile').then((gymRes) => {
-        if (gymRes.data?.data?.planName) {
-          const p = gymRes.data.data;
-          localStorage.setItem(
-            'gymSelectedPlan',
-            JSON.stringify({
-              planName: p.planName,
-              maxBranches: p.maxBranches || 1,
-              maxMembers: p.maxMembers || 500,
-              billingCycle: p.billingCycle || 'MONTHLY',
-              price: p.planPrice || 0,
-              activatedAt: p.planStartDate || p.createdAt || new Date().toISOString(),
-            })
-          );
-        }
-      }).catch(() => {});
+      gymOwnerApi
+        .get('/api/owner/gym/profile')
+        .then((gymRes) => {
+          if (gymRes.data?.data?.planName) {
+            const p = gymRes.data.data;
+            localStorage.setItem(
+              'gymSelectedPlan',
+              JSON.stringify({
+                planName: p.planName,
+                maxBranches: p.maxBranches || 1,
+                maxMembers: p.maxMembers || 500,
+                billingCycle: p.billingCycle || 'MONTHLY',
+                price: p.planPrice || 0,
+                activatedAt: p.planStartDate || p.createdAt || new Date().toISOString(),
+              })
+            );
+          }
+        })
+        .catch(() => { });
 
       onClose();
       navigate('/workspace', { replace: true });
@@ -155,49 +157,53 @@ const AuthLoginModal = ({ isOpen, onClose, onSwitchToRegister }) => {
   return (
     <div className="auth-modal-backdrop" onClick={onClose}>
       <div
-        className="auth-modal-window position-relative"
+        className="auth-modal-window position-relative p-4 p-sm-4"
         style={{
           maxWidth: '430px',
           width: '100%',
-          backgroundColor: '#0f1420',
-          border: '1px solid rgba(255, 255, 255, 0.1)',
-          borderRadius: '20px',
-          padding: '2.2rem 2rem',
-          boxShadow: '0 20px 50px rgba(0, 0, 0, 0.9), 0 0 30px rgba(255, 42, 42, 0.15)',
+          maxHeight: '92vh',
+          overflowY: 'auto',
+          backgroundColor: '#000000',
+          border: 'none',
+          borderRadius: '18px',
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Close Button */}
+        {/* Close (Cut) Button - White */}
         <button
           type="button"
           onClick={onClose}
-          className="btn text-muted position-absolute top-0 end-0 m-3 p-1 rounded-circle border-0 d-flex align-items-center justify-content-center"
-          style={{ width: '32px', height: '32px', background: 'rgba(255,255,255,0.06)' }}
-          aria-label="Close Modal"
+          className="btn p-1 position-absolute top-0 end-0 m-3 rounded-circle d-flex align-items-center justify-content-center"
+          style={{
+            width: '32px',
+            height: '32px',
+            backgroundColor: 'rgba(255, 255, 255, 0.12)',
+            color: '#ffffff',
+            border: 'none',
+          }}
+          aria-label="Close"
         >
-          <X size={16} className="text-silver hover-red" />
+          <X size={18} color="#ffffff" />
         </button>
 
-        {/* Modal Header */}
+        {/* Header */}
         <div className="d-flex align-items-center gap-3 mb-4">
           <div
-            className="d-flex align-items-center justify-content-center flex-shrink-0"
+            className="d-flex align-items-center justify-content-center rounded-3 flex-shrink-0"
             style={{
-              width: '46px',
-              height: '46px',
-              borderRadius: '12px',
-              background: 'linear-gradient(135deg, rgba(255, 42, 42, 0.2) 0%, rgba(255, 42, 42, 0.05) 100%)',
-              border: '1px solid rgba(255, 42, 42, 0.3)',
-              color: '#ff2a2a',
+              width: '44px',
+              height: '44px',
+              background: 'rgba(255, 42, 42, 0.14)',
+              border: '1px solid rgba(255, 42, 42, 0.35)',
             }}
           >
-            <Lock size={22} />
+            <Lock size={20} color="#ff2a2a" />
           </div>
           <div>
-            <h3 className="fw-bold text-white m-0 fs-5" style={{ letterSpacing: '-0.02em' }}>
+            <h4 className="fw-bold m-0" style={{ color: '#ffffff', fontSize: '1.25rem' }}>
               Portal Login
-            </h3>
-            <p className="text-muted m-0 small" style={{ fontSize: '0.8rem' }}>
+            </h4>
+            <p className="m-0 mt-1" style={{ color: '#ffffff', opacity: 0.85, fontSize: '0.82rem' }}>
               Ro-Fitness Gym Owner Workspace
             </p>
           </div>
@@ -205,9 +211,9 @@ const AuthLoginModal = ({ isOpen, onClose, onSwitchToRegister }) => {
 
         {error && (
           <div
-            className="auth-error-banner py-2 px-3 mb-3 d-flex align-items-center gap-2 rounded"
+            className="alert alert-danger py-2 px-3 mb-3 d-flex align-items-center gap-2"
             role="alert"
-            style={{ fontSize: '0.82rem', background: 'rgba(239, 68, 68, 0.12)', border: '1px solid rgba(239, 68, 68, 0.3)', color: '#fca5a5' }}
+            style={{ fontSize: '0.82rem' }}
           >
             <AlertCircle size={16} className="flex-shrink-0" />
             <span>{error}</span>
@@ -217,14 +223,14 @@ const AuthLoginModal = ({ isOpen, onClose, onSwitchToRegister }) => {
         <form onSubmit={handleSubmit} noValidate>
           {/* Email */}
           <div className="mb-3">
-            <label className="text-silver small fw-semibold d-block mb-1" style={{ fontSize: '0.8rem' }}>
+            <label className="small fw-semibold d-block mb-1" style={{ color: '#ffffff', fontSize: '0.82rem' }}>
               Email Address
             </label>
             <div
               className="d-flex align-items-center rounded px-3 py-2"
               style={{
-                background: 'rgba(255, 255, 255, 0.04)',
-                border: '1px solid rgba(255, 255, 255, 0.1)',
+                background: '#000000',
+                border: '1px solid rgba(255, 255, 255, 0.18)',
                 transition: 'border-color 0.2s',
               }}
             >
@@ -246,22 +252,22 @@ const AuthLoginModal = ({ isOpen, onClose, onSwitchToRegister }) => {
 
           {/* Password */}
           <div className="mb-4">
-            <label className="text-silver small fw-semibold d-block mb-1" style={{ fontSize: '0.8rem' }}>
+            <label className="small fw-semibold d-block mb-1" style={{ color: '#ffffff', fontSize: '0.82rem' }}>
               Password
             </label>
             <div
-              className="d-flex align-items-center rounded px-3 py-2"
+              className="d-flex align-items-center flex-nowrap rounded px-3 py-2"
               style={{
-                background: 'rgba(255, 255, 255, 0.04)',
-                border: '1px solid rgba(255, 255, 255, 0.1)',
+                background: '#000000',
+                border: '1px solid rgba(255, 255, 255, 0.22)',
               }}
             >
               <input
                 id="login-modal-password"
                 type={showPassword ? 'text' : 'password'}
                 name="password"
-                className="bg-transparent border-0 text-white w-100"
-                style={{ outline: 'none', fontSize: '0.9rem' }}
+                className="bg-transparent border-0 text-white flex-grow-1"
+                style={{ outline: 'none', fontSize: '0.9rem', minWidth: 0 }}
                 placeholder="••••••••"
                 value={formData.password}
                 onChange={handleChange}
@@ -272,7 +278,8 @@ const AuthLoginModal = ({ isOpen, onClose, onSwitchToRegister }) => {
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="btn text-muted p-0 border-0 ms-2"
+                className="btn p-0 border-0 ms-2 flex-shrink-0"
+                style={{ color: '#ffffff', opacity: 0.9 }}
                 tabIndex="-1"
               >
                 {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -301,8 +308,10 @@ const AuthLoginModal = ({ isOpen, onClose, onSwitchToRegister }) => {
           </button>
         </form>
 
+        <OAuthButtons labelPrefix="Sign in with" />
+
         <div className="text-center mt-3 pt-3 border-top border-dark">
-          <p className="m-0 text-muted" style={{ fontSize: '0.82rem' }}>
+          <p className="m-0" style={{ color: '#cbd5e1', fontSize: '0.82rem' }}>
             New gym owner?{' '}
             <button
               type="button"
