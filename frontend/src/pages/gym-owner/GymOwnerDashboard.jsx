@@ -244,6 +244,7 @@ const Dashboard = () => {
   const [availablePlans, setAvailablePlans] = useState([]);
   const [showRenewModal, setShowRenewModal] = useState(false);
   const [showOAuthOnboarding, setShowOAuthOnboarding] = useState(false);
+  const onboardingDismissedRef = React.useRef(false);
   const [renewingPlanId, setRenewingPlanId] = useState(null);
   const [renewCycle, setRenewCycle] = useState('monthly');
 
@@ -351,8 +352,15 @@ const Dashboard = () => {
       if (gymRes.status === 'fulfilled' && gymRes.value.data?.success) {
         const gymData = gymRes.value.data.data;
         setGymProfile(gymData);
-        const isOAuthUser = user?.authProvider === 'GOOGLE' || user?.authProvider === 'GITHUB';
-        if (isOAuthUser && (!gymData.isConfigured || !gymData.name?.trim())) {
+        const hasMissingInfo =
+          userRole === 'GYM_OWNER' &&
+          (!gymData.isConfigured ||
+            !gymData.name?.trim() ||
+            !gymData.phone?.trim() ||
+            !gymData.city?.trim() ||
+            !gymData.address?.trim());
+
+        if (hasMissingInfo && !onboardingDismissedRef.current) {
           setShowOAuthOnboarding(true);
         } else {
           setShowOAuthOnboarding(false);
@@ -3092,9 +3100,14 @@ const Dashboard = () => {
       {/* Post-OAuth Onboarding Popup for New Google / GitHub Sign-ups */}
       <OAuthOnboardingModal
         isOpen={showOAuthOnboarding}
+        initialGymData={gymProfile}
         onComplete={() => {
           setShowOAuthOnboarding(false);
           loadData();
+        }}
+        onSkip={() => {
+          onboardingDismissedRef.current = true;
+          setShowOAuthOnboarding(false);
         }}
       />
 

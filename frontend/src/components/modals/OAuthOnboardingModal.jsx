@@ -3,8 +3,7 @@ import { useSelector } from 'react-redux';
 import api from '../../services/api';
 import gymOwnerApi from '../../services/gymOwnerApi';
 import adminApi from '../../services/adminApi';
-import DynamicLogo from '../DynamicLogo';
-import { Loader2, ArrowRight, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Loader2, ArrowRight, AlertCircle, X } from 'lucide-react';
 import Swal from 'sweetalert2';
 
 const DEFAULT_TRIAL_PLAN = {
@@ -18,7 +17,7 @@ const DEFAULT_TRIAL_PLAN = {
   maxMembers: 500,
 };
 
-const OAuthOnboardingModal = ({ isOpen, onComplete }) => {
+const OAuthOnboardingModal = ({ isOpen, initialGymData, onComplete, onSkip }) => {
   const { user } = useSelector((state) => state.auth);
   const [plans, setPlans] = useState([DEFAULT_TRIAL_PLAN]);
   const [selectedPlanId, setSelectedPlanId] = useState('FREE_TRIAL');
@@ -26,16 +25,29 @@ const OAuthOnboardingModal = ({ isOpen, onComplete }) => {
   const [error, setError] = useState('');
 
   const [formData, setFormData] = useState({
-    phone: user?.phone || '',
+    phone: '',
     gymName: '',
+    gymPhone: '',
+    gymEmail: '',
+    address: '',
     city: '',
     state: '',
-    address: '',
     pincode: '',
   });
 
   useEffect(() => {
     if (!isOpen) return;
+    setFormData({
+      phone: initialGymData?.ownerPhone || user?.phone || '',
+      gymName: initialGymData?.name || '',
+      gymPhone: initialGymData?.phone || '',
+      gymEmail: initialGymData?.email || user?.email || '',
+      address: initialGymData?.address || '',
+      city: initialGymData?.city || '',
+      state: initialGymData?.state || '',
+      pincode: initialGymData?.pincode || '',
+    });
+
     const fetchPlans = async () => {
       try {
         const res = await adminApi.get('/api/public/plans');
@@ -51,7 +63,7 @@ const OAuthOnboardingModal = ({ isOpen, onComplete }) => {
       }
     };
     fetchPlans();
-  }, [isOpen]);
+  }, [isOpen, initialGymData, user]);
 
   if (!isOpen) return null;
 
@@ -62,20 +74,7 @@ const OAuthOnboardingModal = ({ isOpen, onComplete }) => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const { phone, gymName, city, state, address, pincode } = formData;
-
-    if (!phone.trim()) {
-      setError('Phone number is required');
-      return;
-    }
-    if (!gymName.trim()) {
-      setError('Gym / Brand name is required');
-      return;
-    }
-    if (!city.trim()) {
-      setError('City is required');
-      return;
-    }
+    const { phone, gymName, gymPhone, gymEmail, city, state, address, pincode } = formData;
 
     setIsSubmitting(true);
     setError('');
@@ -100,11 +99,11 @@ const OAuthOnboardingModal = ({ isOpen, onComplete }) => {
         planType: isTrialPlan ? 'TRIAL' : 'SUBSCRIPTION',
       };
 
-      // 1. Save Gym Details in Gym Owner Service (marks isConfigured = true)
+      // 1. Save Gym Details in Gym Owner Service
       await gymOwnerApi.put('/api/owner/gym/profile', {
-        name: gymName.trim(),
-        email: user?.email || '',
-        phone: phone.trim(),
+        name: gymName.trim() || `${user?.name || 'My'} Gym`,
+        email: gymEmail.trim() || user?.email || '',
+        phone: gymPhone.trim() || phone.trim(),
         address: address.trim(),
         city: city.trim(),
         state: state.trim(),
@@ -122,27 +121,27 @@ const OAuthOnboardingModal = ({ isOpen, onComplete }) => {
         JSON.stringify({ ...planPayload, activatedAt: new Date().toISOString() })
       );
 
-      // 3. Send Full Registration Details to Super Admin Inquiries / CRM
+      // 3. Send Registration Details to Super Admin Inquiries / CRM
       await api
         .post('/api/public/inquiries', {
           name: user?.name || 'Gym Owner',
           email: user?.email || '',
-          phone: phone.trim(),
-          company: gymName.trim(),
+          phone: phone.trim() || gymPhone.trim(),
+          company: gymName.trim() || `${user?.name || 'My'} Gym`,
           city: city.trim(),
           planName: planPayload.planName,
           source: 'OAUTH_REGISTRATION',
-          message: `OAuth Registration (${user?.authProvider || 'OAUTH'}): ${gymName.trim()} (${city.trim()}) - Plan: ${planPayload.planName}`,
+          message: `OAuth Registration (${user?.authProvider || 'OAUTH'}): ${gymName.trim() || 'Gym'} (${city.trim() || 'City'}) - Plan: ${planPayload.planName}`,
         })
         .catch(() => {});
 
       await Swal.fire({
-        title: 'Gym Setup Complete!',
-        text: `Welcome ${gymName.trim()}! Your details are synced and workspace is ready.`,
+        title: 'Gym Details Saved!',
+        text: 'Your gym profile has been updated and synced.',
         icon: 'success',
-        timer: 1600,
+        timer: 1400,
         showConfirmButton: false,
-        background: '#10141d',
+        background: '#000000',
         color: '#ffffff',
       });
 
@@ -156,200 +155,232 @@ const OAuthOnboardingModal = ({ isOpen, onComplete }) => {
 
   return (
     <div
-      className="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center p-2 p-md-4"
+      className="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center p-3"
       style={{
         zIndex: 1200,
-        backgroundColor: 'rgba(5, 7, 12, 0.85)',
-        backdropFilter: 'blur(8px)',
+        backgroundColor: 'rgba(0, 0, 0, 0.52)',
       }}
     >
       <div
-        className="w-100 overflow-hidden shadow-lg"
+        className="w-100 position-relative text-white"
         style={{
-          maxWidth: '860px',
-          borderRadius: '20px',
-          backgroundColor: '#ffffff',
-          boxShadow: '0 25px 60px rgba(0, 0, 0, 0.65)',
+          maxWidth: '490px',
+          maxHeight: '88vh',
+          overflowY: 'auto',
+          borderRadius: '12px',
+          backgroundColor: '#000000',
+          border: '1px solid rgba(255, 255, 255, 0.16)',
+          boxShadow: '0 12px 32px rgba(0, 0, 0, 0.65)',
+          padding: '20px 22px',
         }}
       >
-        <div className="row g-0">
-          {/* Left Red Brand Panel (matching reference style) */}
-          <div
-            className="col-md-5 d-flex flex-column justify-content-between p-4 p-md-5 text-white"
+        <div className="d-flex justify-content-between align-items-start mb-3 pb-2" style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.1)' }}>
+          <div>
+            <h5 className="fw-bold m-0 text-white" style={{ fontSize: '1.05rem' }}>
+              Complete Gym Profile
+            </h5>
+            <p className="m-0 mt-1" style={{ color: '#94a3b8', fontSize: '0.78rem' }}>
+              Your profile has missing details. Fill them now or skip for later.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onSkip}
+            className="btn p-1 rounded-circle d-flex align-items-center justify-content-center ms-2"
             style={{
-              background: 'linear-gradient(155deg, #ff2a2a 0%, #c8102e 100%)',
+              width: '28px',
+              height: '28px',
+              backgroundColor: 'rgba(255, 255, 255, 0.1)',
+              color: '#ffffff',
+              border: 'none',
+              flexShrink: 0,
             }}
+            aria-label="Skip Onboarding"
+            title="Skip"
           >
-            <div>
-              <div className="mb-4">
-                <DynamicLogo size="medium" subtitle="GYM SAAS" />
-              </div>
-              <h2 className="fw-bold mb-2" style={{ fontSize: '1.85rem', lineHeight: 1.2 }}>
-                Welcome, {user?.name?.split(' ')[0] || 'Owner'}!
-              </h2>
-              <p className="mb-4" style={{ opacity: 0.92, fontSize: '0.92rem', lineHeight: 1.55 }}>
-                Your {user?.authProvider || 'OAuth'} account is connected. Complete your gym facility details so Admin can activate your full multi-branch workspace.
-              </p>
-
-              <div
-                className="p-3 rounded-3"
-                style={{ backgroundColor: 'rgba(0, 0, 0, 0.18)', border: '1px solid rgba(255,255,255,0.2)' }}
-              >
-                <div className="d-flex align-items-center gap-2 mb-1">
-                  <CheckCircle2 size={16} />
-                  <span className="fw-semibold" style={{ fontSize: '0.84rem' }}>Verified Account</span>
-                </div>
-                <div className="text-truncate" style={{ fontSize: '0.82rem', opacity: 0.9 }}>
-                  {user?.email}
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-4 pt-3" style={{ borderTop: '1px solid rgba(255,255,255,0.2)', fontSize: '0.78rem', opacity: 0.85 }}>
-              Takes less than 30 seconds • Instant Dashboard Access
-            </div>
-          </div>
-
-          {/* Right White Form Panel */}
-          <div className="col-md-7 p-4 p-md-5 bg-white text-dark">
-            <div className="mb-3">
-              <h3 className="fw-bold m-0" style={{ color: '#e11d48', fontSize: '1.55rem' }}>
-                Complete Gym Setup
-              </h3>
-              <p className="text-muted m-0 mt-1" style={{ fontSize: '0.86rem' }}>
-                Enter your gym details to notify Admin & unlock your workspace
-              </p>
-            </div>
-
-            {error && (
-              <div className="alert alert-danger py-2 px-3 d-flex align-items-center gap-2 small mb-3">
-                <AlertCircle size={15} />
-                <span>{error}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleSubmit} className="row g-3">
-              <div className="col-12 col-sm-6">
-                <label className="form-label fw-semibold small text-secondary mb-1">Gym / Brand Name *</label>
-                <input
-                  type="text"
-                  name="gymName"
-                  className="form-control"
-                  placeholder="e.g. IronCore Fitness"
-                  value={formData.gymName}
-                  onChange={handleChange}
-                  required
-                />
-              </div>
-
-              <div className="col-12 col-sm-6">
-                <label className="form-label fw-semibold small text-secondary mb-1">Phone Number *</label>
-                <input
-                  type="tel"
-                  name="phone"
-                  className="form-control"
-                  placeholder="+91 98765 43210"
-                  value={formData.phone}
-                  onChange={handleChange}
-                  required
-                />
-              </div>
-
-              <div className="col-12 col-sm-6">
-                <label className="form-label fw-semibold small text-secondary mb-1">City *</label>
-                <input
-                  type="text"
-                  name="city"
-                  className="form-control"
-                  placeholder="e.g. Indore"
-                  value={formData.city}
-                  onChange={handleChange}
-                  required
-                />
-              </div>
-
-              <div className="col-12 col-sm-6">
-                <label className="form-label fw-semibold small text-secondary mb-1">State</label>
-                <input
-                  type="text"
-                  name="state"
-                  className="form-control"
-                  placeholder="e.g. Madhya Pradesh"
-                  value={formData.state}
-                  onChange={handleChange}
-                />
-              </div>
-
-              <div className="col-12 col-sm-8">
-                <label className="form-label fw-semibold small text-secondary mb-1">Gym Address</label>
-                <input
-                  type="text"
-                  name="address"
-                  className="form-control"
-                  placeholder="Street, Landmark"
-                  value={formData.address}
-                  onChange={handleChange}
-                />
-              </div>
-
-              <div className="col-12 col-sm-4">
-                <label className="form-label fw-semibold small text-secondary mb-1">Pincode</label>
-                <input
-                  type="text"
-                  name="pincode"
-                  className="form-control"
-                  placeholder="452001"
-                  value={formData.pincode}
-                  onChange={handleChange}
-                />
-              </div>
-
-              <div className="col-12">
-                <label className="form-label fw-semibold small text-secondary mb-1">Select Plan</label>
-                <select
-                  className="form-select"
-                  value={selectedPlanId}
-                  onChange={(e) => setSelectedPlanId(e.target.value)}
-                >
-                  {plans.map((p) => {
-                    const pid = p._id || p.id;
-                    const priceText = Number(p.price) === 0 || p.isTrial ? 'Free (7 Days)' : `₹${p.price}/mo`;
-                    return (
-                      <option key={pid} value={pid}>
-                        {p.name} — {priceText}
-                      </option>
-                    );
-                  })}
-                </select>
-              </div>
-
-              <div className="col-12 mt-3">
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="btn w-100 text-white fw-bold py-2 d-flex align-items-center justify-content-center gap-2"
-                  style={{
-                    backgroundColor: '#ff2a2a',
-                    borderRadius: '999px',
-                    fontSize: '0.95rem',
-                  }}
-                >
-                  {isSubmitting ? (
-                    <>
-                      <Loader2 className="animate-spin" size={17} />
-                      <span>Saving & Activating...</span>
-                    </>
-                  ) : (
-                    <>
-                      <span>Complete Setup & Enter Workspace</span>
-                      <ArrowRight size={17} />
-                    </>
-                  )}
-                </button>
-              </div>
-            </form>
-          </div>
+            <X size={16} color="#ffffff" />
+          </button>
         </div>
+
+        {error && (
+          <div className="alert alert-danger py-2 px-3 d-flex align-items-center gap-2 small mb-3">
+            <AlertCircle size={14} />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="row g-2">
+          <div className="col-6">
+            <label className="fw-semibold text-white mb-1 d-block" style={{ fontSize: '0.75rem' }}>
+              Mobile Number
+            </label>
+            <input
+              type="tel"
+              name="phone"
+              className="input-athletic py-2"
+              style={{ paddingLeft: '10px', fontSize: '0.82rem' }}
+              placeholder="+91 98765 43210"
+              value={formData.phone}
+              onChange={handleChange}
+            />
+          </div>
+
+          <div className="col-6">
+            <label className="fw-semibold text-white mb-1 d-block" style={{ fontSize: '0.75rem' }}>
+              Gym / Brand Name
+            </label>
+            <input
+              type="text"
+              name="gymName"
+              className="input-athletic py-2"
+              style={{ paddingLeft: '10px', fontSize: '0.82rem' }}
+              placeholder="e.g. Ro-Fitness Club"
+              value={formData.gymName}
+              onChange={handleChange}
+            />
+          </div>
+
+          <div className="col-6">
+            <label className="fw-semibold text-white mb-1 d-block" style={{ fontSize: '0.75rem' }}>
+              Gym Phone
+            </label>
+            <input
+              type="tel"
+              name="gymPhone"
+              className="input-athletic py-2"
+              style={{ paddingLeft: '10px', fontSize: '0.82rem' }}
+              placeholder="+91 91234 56789"
+              value={formData.gymPhone}
+              onChange={handleChange}
+            />
+          </div>
+
+          <div className="col-6">
+            <label className="fw-semibold text-white mb-1 d-block" style={{ fontSize: '0.75rem' }}>
+              Gym Email
+            </label>
+            <input
+              type="email"
+              name="gymEmail"
+              className="input-athletic py-2"
+              style={{ paddingLeft: '10px', fontSize: '0.82rem' }}
+              placeholder="contact@gym.com"
+              value={formData.gymEmail}
+              onChange={handleChange}
+            />
+          </div>
+
+          <div className="col-12">
+            <label className="fw-semibold text-white mb-1 d-block" style={{ fontSize: '0.75rem' }}>
+              Street Address
+            </label>
+            <input
+              type="text"
+              name="address"
+              className="input-athletic py-2"
+              style={{ paddingLeft: '10px', fontSize: '0.82rem' }}
+              placeholder="Plot 42, Ring Road, Near City Mall"
+              value={formData.address}
+              onChange={handleChange}
+            />
+          </div>
+
+          <div className="col-4">
+            <label className="fw-semibold text-white mb-1 d-block" style={{ fontSize: '0.75rem' }}>
+              City
+            </label>
+            <input
+              type="text"
+              name="city"
+              className="input-athletic py-2"
+              style={{ paddingLeft: '10px', fontSize: '0.82rem' }}
+              placeholder="Indore"
+              value={formData.city}
+              onChange={handleChange}
+            />
+          </div>
+
+          <div className="col-4">
+            <label className="fw-semibold text-white mb-1 d-block" style={{ fontSize: '0.75rem' }}>
+              State
+            </label>
+            <input
+              type="text"
+              name="state"
+              className="input-athletic py-2"
+              style={{ paddingLeft: '10px', fontSize: '0.82rem' }}
+              placeholder="MP"
+              value={formData.state}
+              onChange={handleChange}
+            />
+          </div>
+
+          <div className="col-4">
+            <label className="fw-semibold text-white mb-1 d-block" style={{ fontSize: '0.75rem' }}>
+              Pincode
+            </label>
+            <input
+              type="text"
+              name="pincode"
+              className="input-athletic py-2"
+              style={{ paddingLeft: '10px', fontSize: '0.82rem' }}
+              placeholder="452001"
+              value={formData.pincode}
+              onChange={handleChange}
+            />
+          </div>
+
+          <div className="col-12">
+            <label className="fw-semibold text-white mb-1 d-block" style={{ fontSize: '0.75rem' }}>
+              Subscription Plan
+            </label>
+            <select
+              className="input-athletic py-2"
+              style={{ paddingLeft: '10px', fontSize: '0.82rem' }}
+              value={selectedPlanId}
+              onChange={(e) => setSelectedPlanId(e.target.value)}
+            >
+              {plans.map((p) => {
+                const pid = p._id || p.id;
+                const priceText = Number(p.price) === 0 || p.isTrial ? 'Free (7 Days)' : `₹${p.price}/mo`;
+                return (
+                  <option key={pid} value={pid}>
+                    {p.name} — {priceText}
+                  </option>
+                );
+              })}
+            </select>
+          </div>
+
+          <div className="col-12 mt-3 pt-2 d-flex gap-2 justify-content-end" style={{ borderTop: '1px solid rgba(255, 255, 255, 0.1)' }}>
+            <button
+              type="button"
+              onClick={onSkip}
+              className="btn btn-outline-light btn-sm px-3 py-2 fw-semibold"
+              style={{ borderRadius: '6px', borderColor: 'rgba(255,255,255,0.22)', fontSize: '0.82rem' }}
+            >
+              Skip
+            </button>
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="btn-red btn-sm px-3 py-2 d-flex align-items-center justify-content-center gap-2"
+              style={{ fontSize: '0.82rem' }}
+            >
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="animate-spin" size={14} />
+                  <span>Saving...</span>
+                </>
+              ) : (
+                <>
+                  <span>Save & Continue</span>
+                  <ArrowRight size={14} />
+                </>
+              )}
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   );
