@@ -2,6 +2,15 @@ const crypto = require("crypto");
 const User = require("../models/User");
 const { generateToken } = require("./authController");
 
+const decodeOAuthState = (stateParam) => {
+  if (!stateParam) return null;
+  try {
+    return JSON.parse(Buffer.from(stateParam, "base64url").toString("utf8"));
+  } catch {
+    return null;
+  }
+};
+
 const getFrontendUrl = (req) => {
   if (req?.query?.frontend_url) {
     try {
@@ -10,10 +19,10 @@ const getFrontendUrl = (req) => {
       // ignore invalid URL
     }
   }
-  if (req?.query?.state) {
+  const decoded = decodeOAuthState(req?.query?.state);
+  if (decoded?.frontendUrl) {
     try {
-      const decoded = JSON.parse(Buffer.from(req.query.state, "base64url").toString("utf8"));
-      if (decoded?.frontendUrl) return new URL(decoded.frontendUrl).origin;
+      return new URL(decoded.frontendUrl).origin;
     } catch {
       // ignore invalid state
     }
@@ -27,13 +36,40 @@ const getFrontendUrl = (req) => {
   }
   return process.env.FRONTEND_URL || "http://localhost:5174";
 };
-const getGatewayUrl = () => process.env.GATEWAY_URL || "http://localhost:5050";
 
-const encodeOAuthState = (frontendUrl) =>
+const getGatewayUrl = (req) => {
+  if (process.env.GATEWAY_URL) {
+    return process.env.GATEWAY_URL.replace(/\/+$/, "");
+  }
+  if (req?.query?.gateway_url) {
+    try {
+      return new URL(req.query.gateway_url).origin;
+    } catch {
+      // ignore invalid URL
+    }
+  }
+  const decoded = decodeOAuthState(req?.query?.state);
+  if (decoded?.gatewayUrl) {
+    try {
+      return new URL(decoded.gatewayUrl).origin;
+    } catch {
+      // ignore invalid state
+    }
+  }
+  const forwardedHost = req?.get?.("x-forwarded-host");
+  if (forwardedHost) {
+    const proto = (req.get("x-forwarded-proto") || "https").split(",")[0].trim();
+    return `${proto}://${forwardedHost.split(",")[0].trim()}`;
+  }
+  return "http://localhost:5050";
+};
+
+const encodeOAuthState = (frontendUrl, gatewayUrl) =>
   Buffer.from(
     JSON.stringify({
       nonce: crypto.randomBytes(12).toString("hex"),
       frontendUrl,
+      gatewayUrl,
     })
   ).toString("base64url");
 
@@ -103,8 +139,9 @@ const googleAuthRedirect = (req, res) => {
     return res.redirect(`${frontendUrl}/oauth-callback?error=oauth_not_configured&provider=Google`);
   }
 
-  const redirectUri = `${getGatewayUrl()}/api/auth/oauth/google/callback`;
-  const state = encodeOAuthState(frontendUrl);
+  const gatewayUrl = getGatewayUrl(req);
+  const redirectUri = `${gatewayUrl}/api/auth/oauth/google/callback`;
+  const state = encodeOAuthState(frontendUrl, gatewayUrl);
 
   const params = new URLSearchParams({
     client_id: clientId,
@@ -132,7 +169,7 @@ const googleAuthCallback = async (req, res) => {
   }
 
   try {
-    const redirectUri = `${getGatewayUrl()}/api/auth/oauth/google/callback`;
+    const redirectUri = `${getGatewayUrl(req)}/api/auth/oauth/google/callback`;
 
     const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
       method: "POST",
@@ -188,8 +225,9 @@ const githubAuthRedirect = (req, res) => {
     return res.redirect(`${frontendUrl}/oauth-callback?error=oauth_not_configured&provider=GitHub`);
   }
 
-  const redirectUri = `${getGatewayUrl()}/api/auth/oauth/github/callback`;
-  const state = encodeOAuthState(frontendUrl);
+  const gatewayUrl = getGatewayUrl(req);
+  const redirectUri = `${gatewayUrl}/api/auth/oauth/github/callback`;
+  const state = encodeOAuthState(frontendUrl, gatewayUrl);
 
   const params = new URLSearchParams({
     client_id: clientId,
@@ -214,7 +252,7 @@ const githubAuthCallback = async (req, res) => {
   }
 
   try {
-    const redirectUri = `${getGatewayUrl()}/api/auth/oauth/github/callback`;
+    const redirectUri = `${getGatewayUrl(req)}/api/auth/oauth/github/callback`;
 
     const tokenRes = await fetch("https://github.com/login/oauth/access_token", {
       method: "POST",
