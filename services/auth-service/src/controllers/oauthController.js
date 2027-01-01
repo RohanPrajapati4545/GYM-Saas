@@ -2,8 +2,40 @@ const crypto = require("crypto");
 const User = require("../models/User");
 const { generateToken } = require("./authController");
 
-const getFrontendUrl = () => process.env.FRONTEND_URL || "http://localhost:5174";
+const getFrontendUrl = (req) => {
+  if (req?.query?.frontend_url) {
+    try {
+      return new URL(req.query.frontend_url).origin;
+    } catch {
+      // ignore invalid URL
+    }
+  }
+  if (req?.query?.state) {
+    try {
+      const decoded = JSON.parse(Buffer.from(req.query.state, "base64url").toString("utf8"));
+      if (decoded?.frontendUrl) return new URL(decoded.frontendUrl).origin;
+    } catch {
+      // ignore invalid state
+    }
+  }
+  if (req?.headers?.referer) {
+    try {
+      return new URL(req.headers.referer).origin;
+    } catch {
+      // ignore invalid referer
+    }
+  }
+  return process.env.FRONTEND_URL || "http://localhost:5174";
+};
 const getGatewayUrl = () => process.env.GATEWAY_URL || "http://localhost:5050";
+
+const encodeOAuthState = (frontendUrl) =>
+  Buffer.from(
+    JSON.stringify({
+      nonce: crypto.randomBytes(12).toString("hex"),
+      frontendUrl,
+    })
+  ).toString("base64url");
 
 /**
  * Find or create a user from OAuth profile
@@ -65,14 +97,14 @@ const getOAuthProviders = (req, res) => {
  */
 const googleAuthRedirect = (req, res) => {
   const clientId = process.env.GOOGLE_CLIENT_ID;
-  const frontendUrl = getFrontendUrl();
+  const frontendUrl = getFrontendUrl(req);
 
   if (!clientId || !process.env.GOOGLE_CLIENT_SECRET) {
     return res.redirect(`${frontendUrl}/oauth-callback?error=oauth_not_configured&provider=Google`);
   }
 
   const redirectUri = `${getGatewayUrl()}/api/auth/oauth/google/callback`;
-  const state = crypto.randomBytes(16).toString("hex");
+  const state = encodeOAuthState(frontendUrl);
 
   const params = new URLSearchParams({
     client_id: clientId,
@@ -92,7 +124,7 @@ const googleAuthRedirect = (req, res) => {
  * Exchanges Google authorization code for access token, fetches profile, issues JWT
  */
 const googleAuthCallback = async (req, res) => {
-  const frontendUrl = getFrontendUrl();
+  const frontendUrl = getFrontendUrl(req);
   const { code, error } = req.query;
 
   if (error || !code) {
@@ -150,14 +182,14 @@ const googleAuthCallback = async (req, res) => {
  */
 const githubAuthRedirect = (req, res) => {
   const clientId = process.env.GITHUB_CLIENT_ID;
-  const frontendUrl = getFrontendUrl();
+  const frontendUrl = getFrontendUrl(req);
 
   if (!clientId || !process.env.GITHUB_CLIENT_SECRET) {
     return res.redirect(`${frontendUrl}/oauth-callback?error=oauth_not_configured&provider=GitHub`);
   }
 
   const redirectUri = `${getGatewayUrl()}/api/auth/oauth/github/callback`;
-  const state = crypto.randomBytes(16).toString("hex");
+  const state = encodeOAuthState(frontendUrl);
 
   const params = new URLSearchParams({
     client_id: clientId,
@@ -174,7 +206,7 @@ const githubAuthRedirect = (req, res) => {
  * Exchanges GitHub code for access token, fetches user + verified email, issues JWT
  */
 const githubAuthCallback = async (req, res) => {
-  const frontendUrl = getFrontendUrl();
+  const frontendUrl = getFrontendUrl(req);
   const { code, error } = req.query;
 
   if (error || !code) {

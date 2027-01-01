@@ -7,7 +7,8 @@ const GATEWAY_URL =
 
 const OAuthButtons = ({ labelPrefix = 'Continue with' }) => {
   const handleOAuthLogin = (provider) => {
-    window.location.href = `${GATEWAY_URL}/api/auth/oauth/${provider}`;
+    const frontendUrl = encodeURIComponent(window.location.origin);
+    window.location.href = `${GATEWAY_URL}/api/auth/oauth/${provider}?frontend_url=${frontendUrl}`;
   };
 
   return (

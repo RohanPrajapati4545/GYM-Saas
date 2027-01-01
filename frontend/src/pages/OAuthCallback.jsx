@@ -22,10 +22,10 @@ const OAuthCallback = () => {
         if (error === 'oauth_not_configured') {
           await Swal.fire({
             title: `${provider} OAuth Not Configured`,
-            html: `<p style="font-size:0.9rem;color:#cbd5e1;">Please add <code>${provider.toUpperCase()}_CLIENT_ID</code> and <code>${provider.toUpperCase()}_CLIENT_SECRET</code> in <code>services/auth-service/.env</code> to enable ${provider} Sign-In.</p>`,
+            html: `<p style="font-size:0.9rem;color:#cbd5e1;">Please add <code>${provider.toUpperCase()}_CLIENT_ID</code> and <code>${provider.toUpperCase()}_CLIENT_SECRET</code> in <code>services/auth-service/.env</code> (or in Render Environment Variables for production) to enable ${provider} Sign-In.</p>`,
             icon: 'info',
             confirmButtonColor: '#ff2a2a',
-            background: '#10141d',
+            background: '#000000',
             color: '#ffffff',
           });
         } else {
