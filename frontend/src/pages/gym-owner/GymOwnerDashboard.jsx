@@ -437,7 +437,8 @@ const Dashboard = () => {
         maxMembers: payload.maxMembers,
       });
 
-      const { mode, keyId, order } = orderRes.data;
+      const { mode, keyId, order } = orderRes.data || {};
+      const orderId = order?.id || `order_sim_${Date.now()}`;
 
       const completeVerification = async (rzpResponse, paymentMode) => {
         const verifyRes = await gymOwnerApi.post('/api/owner/payments/razorpay/verify', {
@@ -464,11 +465,13 @@ const Dashboard = () => {
         }
       };
 
-      if (mode === 'LIVE' && keyId) {
+      if (mode === 'LIVE' && keyId && order?.id) {
         const sdkLoaded = await loadRazorpayScript();
         if (!sdkLoaded) {
           throw new Error('Failed to load Razorpay Checkout SDK. Please check your internet connection.');
         }
+
+        setShowRenewModal(false);
 
         const rzp = new window.Razorpay({
           key: keyId,
@@ -483,6 +486,9 @@ const Dashboard = () => {
             contact: gymProfile?.phone || user?.phone || '',
           },
           theme: { color: '#ff2a2a' },
+          modal: {
+            ondismiss: () => setRenewingPlanId(null),
+          },
           handler: async (response) => {
             try {
               await completeVerification(response, 'LIVE');
@@ -491,11 +497,23 @@ const Dashboard = () => {
                 title: 'Verification Failed',
                 text: verErr.response?.data?.message || 'Payment verification failed.',
                 icon: 'error',
+                confirmButtonColor: '#ff2a2a',
                 background: '#000000',
                 color: '#ffffff',
               });
             }
           },
+        });
+        rzp.on('payment.failed', (resp) => {
+          setRenewingPlanId(null);
+          Swal.fire({
+            title: 'Payment Failed',
+            text: resp?.error?.description || 'Razorpay payment failed. Please try again.',
+            icon: 'error',
+            confirmButtonColor: '#ff2a2a',
+            background: '#000000',
+            color: '#ffffff',
+          });
         });
         rzp.open();
       } else {
@@ -506,8 +524,8 @@ const Dashboard = () => {
             <div style="font-size:0.9rem;color:#cbd5e1;line-height:1.6;">
               <p><strong>Plan:</strong> ${payload.planName} (${payload.billingCycle})</p>
               <p><strong>Amount:</strong> ₹${price.toLocaleString()}</p>
-              <p><strong>Order ID:</strong> <code>${order.id}</code></p>
-              <p style="font-size:0.78rem;color:#94a3b8;margin-top:8px;">Add <code>RAZORPAY_KEY_ID</code> & <code>RAZORPAY_KEY_SECRET</code> in <code>services/gym-owner-service/.env</code> for live Razorpay gateway.</p>
+              <p><strong>Order ID:</strong> <code>${orderId}</code></p>
+              <p style="font-size:0.78rem;color:#94a3b8;margin-top:8px;">Add <code>RAZORPAY_KEY_ID</code> & <code>RAZORPAY_KEY_SECRET</code> in <code>services/gym-owner-service/.env</code> (or Render Environment) for live Razorpay gateway.</p>
             </div>
           `,
           icon: 'info',
@@ -522,7 +540,7 @@ const Dashboard = () => {
         if (confirmRes.isConfirmed) {
           await completeVerification(
             {
-              razorpay_order_id: order.id,
+              razorpay_order_id: orderId,
               razorpay_payment_id: `pay_sim_${Date.now()}`,
               razorpay_signature: 'simulated_signature',
             },
@@ -2950,34 +2968,34 @@ const Dashboard = () => {
 
       {/* =================== MODAL: SUBSCRIPTION PLAN RENEWAL & UPGRADE =================== */}
       {showRenewModal && (
-        <div className="custom-modal-backdrop" onClick={() => setShowRenewModal(false)} style={{ zIndex: 1100 }}>
+        <div className="custom-modal-backdrop" onClick={() => setShowRenewModal(false)}>
           <div
-            className="custom-modal-card"
+            className="custom-modal-card p-3 p-md-4"
             style={{
-              maxWidth: '960px',
-              border: '1px solid rgba(255, 42, 42, 0.4)',
-              boxShadow: '0 0 30px rgba(0,0,0,0.85), 0 0 20px rgba(255,42,42,0.2)',
+              maxWidth: '940px',
+              border: '1px solid rgba(255, 42, 42, 0.35)',
+              boxShadow: '0 12px 32px rgba(0,0,0,0.85)',
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="d-flex align-items-center justify-content-between mb-4 pb-3 border-bottom border-dark">
-              <div className="d-flex align-items-center gap-3">
+            <div className="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom border-dark">
+              <div className="d-flex align-items-center gap-2 gap-md-3">
                 <div
-                  className="rounded-circle p-2 d-flex align-items-center justify-content-center"
+                  className="rounded-circle p-2 d-flex align-items-center justify-content-center flex-shrink-0"
                   style={{ background: 'rgba(255, 42, 42, 0.15)', border: '1px solid #ff2a2a' }}
                 >
-                  <CreditCard size={22} className="text-red" />
+                  <CreditCard size={18} className="text-red" />
                 </div>
                 <div>
-                  <h3 className="font-hero fs-4 text-white m-0">Subscription Plans & Renewal</h3>
-                  <p className="text-muted m-0" style={{ fontSize: '0.82rem' }}>
-                    Select an official plan tier to activate or extend modules for <strong>{gymProfile?.name || 'Your Gym'}</strong>
+                  <h3 className="font-hero fs-5 fs-md-4 text-white m-0">Subscription Plans & Renewal</h3>
+                  <p className="text-muted m-0" style={{ fontSize: '0.78rem' }}>
+                    Select an official plan tier for <strong>{gymProfile?.name || 'Your Gym'}</strong>
                   </p>
                 </div>
               </div>
               <button
                 type="button"
-                className="btn text-secondary p-1"
+                className="btn text-white p-1"
                 onClick={() => setShowRenewModal(false)}
                 title="Close"
               >
@@ -2986,22 +3004,23 @@ const Dashboard = () => {
             </div>
 
             {/* Billing Cycle Switch */}
-            <div className="d-flex justify-content-center align-items-center gap-3 mb-4">
-              <span className={renewCycle === 'monthly' ? 'text-white fw-bold' : 'text-muted'}>Monthly Billing</span>
+            <div className="d-flex flex-wrap justify-content-center align-items-center gap-2 gap-sm-3 mb-3">
+              <span className={renewCycle === 'monthly' ? 'text-white fw-bold small' : 'text-muted small'}>Monthly</span>
               <button
                 type="button"
-                className="btn btn-sm btn-outline-secondary px-3 py-1 text-white border-dark"
+                className="btn btn-sm btn-outline-light px-3 py-1"
+                style={{ borderColor: 'rgba(255,255,255,0.2)', fontSize: '0.78rem' }}
                 onClick={() => setRenewCycle((prev) => (prev === 'monthly' ? 'yearly' : 'monthly'))}
               >
                 Switch to {renewCycle === 'monthly' ? 'Annual (20% OFF)' : 'Monthly'}
               </button>
-              <span className={renewCycle === 'yearly' ? 'text-warning fw-bold' : 'text-muted'}>
+              <span className={renewCycle === 'yearly' ? 'text-danger fw-bold small' : 'text-muted small'}>
                 Annual (Save 20%)
               </span>
             </div>
 
             {/* Plans Grid */}
-            <div className="row g-4 text-start">
+            <div className="row g-3 mt-1 text-start">
               {displayRenewalPlans.map((plan) => {
                 const isYearly = renewCycle === 'yearly';
                 const monthlyRate = Number(plan.price || plan.monthlyPrice) || 1999;
@@ -3015,43 +3034,43 @@ const Dashboard = () => {
                 return (
                   <div key={plan._id || plan.id} className="col-12 col-md-6 col-lg-4">
                     <div
-                      className="p-4 rounded-3 h-100 d-flex flex-column"
+                      className="p-3 rounded-3 h-100 d-flex flex-column"
                       style={{
                         backgroundColor: '#0a0d14',
-                        border: isPopular ? '2px solid #ff2a2a' : '1px solid rgba(255, 255, 255, 0.1)',
-                        boxShadow: isPopular ? '0 0 20px rgba(255,42,42,0.2)' : 'none',
+                        border: isPopular ? '2px solid #ff2a2a' : '1px solid rgba(255, 255, 255, 0.12)',
                         position: 'relative',
+                        paddingTop: isPopular ? '22px' : undefined,
                       }}
                     >
                       {isPopular && (
                         <div
-                          className="position-absolute top-0 start-50 translate-middle badge bg-danger text-white px-3 py-1"
-                          style={{ fontSize: '0.7rem', letterSpacing: '0.06em' }}
+                          className="position-absolute top-0 start-50 translate-middle badge bg-danger text-white px-2 py-1"
+                          style={{ fontSize: '0.65rem', letterSpacing: '0.06em' }}
                         >
                           RECOMMENDED
                         </div>
                       )}
 
-                      <h4 className="font-hero text-white mb-1">{plan.name}</h4>
-                      <p className="text-muted small mb-3">
+                      <h5 className="font-hero text-white mb-1">{plan.name}</h5>
+                      <p className="text-muted mb-2" style={{ fontSize: '0.78rem', lineHeight: 1.35 }}>
                         {plan.description || plan.tagline || 'Gym operations & biometric IoT sync'}
                       </p>
 
-                      <div className="mb-3">
-                        <span className="font-hero text-white fw-bold" style={{ fontSize: '2rem' }}>
+                      <div className="mb-2">
+                        <span className="font-hero text-white fw-bold" style={{ fontSize: '1.65rem' }}>
                           ₹{price}
                         </span>
-                        <span className="text-muted small"> / month</span>
+                        <span className="text-muted" style={{ fontSize: '0.78rem' }}> / month</span>
                       </div>
 
-                      <div className="py-2 border-top border-bottom border-dark mb-3">
-                        <div className="d-flex justify-content-between text-silver small mb-1">
+                      <div className="py-2 border-top border-bottom border-dark mb-2" style={{ fontSize: '0.78rem' }}>
+                        <div className="d-flex justify-content-between text-silver mb-1">
                           <span>Branch Locations:</span>
                           <strong className="text-white">
                             {plan.maxBranches >= 999 ? 'Unlimited' : plan.maxBranches}
                           </strong>
                         </div>
-                        <div className="d-flex justify-content-between text-silver small">
+                        <div className="d-flex justify-content-between text-silver">
                           <span>Member Capacity:</span>
                           <strong className="text-white">
                             {plan.maxMembers >= 99999 ? 'Unlimited' : plan.maxMembers}
@@ -3059,17 +3078,17 @@ const Dashboard = () => {
                         </div>
                       </div>
 
-                      <ul className="list-unstyled d-flex flex-column gap-2 mb-4 flex-grow-1">
+                      <ul className="list-unstyled d-flex flex-column gap-1 mb-3 flex-grow-1" style={{ fontSize: '0.78rem' }}>
                         {(plan.features || [
                           'Full Module Access',
                           'Turnstile Gate RFID Cloud Sync',
                           'WhatsApp Automated Invoicing',
                           'Staff & Trainer Logs',
                         ])
-                          .slice(0, 5)
+                          .slice(0, 4)
                           .map((f, i) => (
-                            <li key={i} className="d-flex align-items-center gap-2 text-silver small">
-                              <CheckCircle2 size={15} className="text-success flex-shrink-0" />
+                            <li key={i} className="d-flex align-items-center gap-2 text-silver">
+                              <CheckCircle2 size={13} className="text-danger flex-shrink-0" />
                               <span>{f}</span>
                             </li>
                           ))}
@@ -3078,12 +3097,13 @@ const Dashboard = () => {
                       <button
                         type="button"
                         className={isPopular ? 'btn-red w-100 py-2' : 'btn btn-outline-light w-100 py-2 fw-semibold'}
+                        style={{ fontSize: '0.84rem' }}
                         disabled={renewingPlanId === (plan._id || plan.id)}
                         onClick={() => handleRenewPlan(plan)}
                       >
                         {renewingPlanId === (plan._id || plan.id) ? (
                           <span className="d-flex align-items-center justify-content-center gap-2">
-                            <Loader2 className="animate-spin" size={16} /> Processing...
+                            <Loader2 className="animate-spin" size={15} /> Processing...
                           </span>
                         ) : (
                           <span>⚡ Activate / Renew Plan</span>
